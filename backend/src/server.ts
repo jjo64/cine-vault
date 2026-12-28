@@ -12,6 +12,7 @@ import cors from "cors"
 import helmet from "helmet"
 import cookieParser from "cookie-parser"
 import compression from "compression"
+import crypto from "crypto"
 import path from "path"
 import fs from "fs"
 import { fileURLToPath } from "url"
@@ -71,8 +72,8 @@ const app = express()
 const httpServer = createServer(app)
 initSocketIO(httpServer)
 
-// Configuración de proxy para despliegues tras balanceadores de carga
-app.set("trust proxy", 1)
+// Configuración de proxy para despliegues tras balanceadores de carga (Cloudflare + Render/Railway)
+app.set("trust proxy", process.env.NODE_ENV === "production" ? 2 : 1)
 
 const PUERTO = process.env.PORT || 3000
 
@@ -82,12 +83,42 @@ if (!process.env.JWT_SECRET)
 if (!process.env.API_KEY_TMDB)
   throw new Error("CRÍTICO: API_KEY_TMDB no definido en el entorno.")
 
+const timingSafeSecretMatch = (incoming: string, expected: string): boolean => {
+  const a = Buffer.from(incoming)
+  const b = Buffer.from(expected)
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
+/**
+ * 0. Validación de Origen Exclusivo vía Cloudflare (CF_PROXY_SECRET)
+ * Bloquea tráfico directo al dominio de Render/Railway que intente saltarse el WAF.
+ */
+const CF_PROXY_SECRET = process.env.CF_PROXY_SECRET?.trim()
+app.use((req, res, next) => {
+  if (process.env.NODE_ENV !== "production" || !CF_PROXY_SECRET) {
+    return next()
+  }
+
+  if (req.path === "/health" || req.path === "/api/health") {
+    return next()
+  }
+
+  const incomingSecret = req.headers["x-cf-secret"]
+  if (
+    typeof incomingSecret !== "string" ||
+    !timingSafeSecretMatch(incomingSecret, CF_PROXY_SECRET)
+  ) {
+    return res.status(403).json({ error: "Forbidden" })
+  }
+
+  next()
+})
+
 /**
  * 1. Middlewares de Optimización y Seguridad Base
  */
 app.use(compression()) // Comprime las respuestas HTTP para mejorar el rendimiento
-// El middleware de archivos estáticos se registrará después de las rutas de la API
-// para evitar colisiones y asegurar que las peticiones /api/* siempre lleguen a los controladores.
 app.use(
   helmet({
     contentSecurityPolicy: false, // Se configura manualmente abajo para mayor granularidad
@@ -95,27 +126,7 @@ app.use(
 )
 
 /**
- * 2. Políticas de Seguridad (CSP y Frame Options)
- */
-app.use((req, res, next) => {
-  res.setHeader("X-Frame-Options", "SAMEORIGIN")
-  res.setHeader(
-    "Content-Security-Policy",
-    "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' https://*.stripe.com; " +
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src 'self' https://fonts.gstatic.com data:; " +
-      "img-src 'self' https://image.tmdb.org https://avatars.githubusercontent.com data: blob:; " +
-      "connect-src 'self' " +
-      (process.env.FRONTEND_URLS || "") +
-      " ws: wss: https://*.stripe.com; " +
-      "frame-src 'self' https://*.stripe.com;"
-  )
-  next()
-})
-
-/**
- * 3. Configuración Robusta de CORS
+ * 2. Configuración Robusta de CORS y Lista de Orígenes Permitidos
  */
 const normalizeOrigin = (value: string) => value.trim().replace(/\/+$/, "")
 const configuredOrigins = String(process.env.FRONTEND_URLS || "")
@@ -139,10 +150,32 @@ const allowedOrigins = new Set(
   ].map(normalizeOrigin)
 )
 
+const cspConnectOrigins = Array.from(allowedOrigins).join(" ")
+
+/**
+ * 3. Políticas de Seguridad (CSP y Frame Options)
+ */
+app.use((req, res, next) => {
+  res.setHeader("X-Frame-Options", "SAMEORIGIN")
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin")
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; " +
+      "script-src 'self' 'unsafe-inline' https://*.stripe.com; " +
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com data:; " +
+      "img-src 'self' https://image.tmdb.org https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com data: blob:; " +
+      `connect-src 'self' ${cspConnectOrigins} ws: wss: https://*.stripe.com; ` +
+      "frame-src 'self' https://*.stripe.com; " +
+      "object-src 'none'; base-uri 'self';"
+  )
+  next()
+})
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true) // Permite herramientas de test como Postman
+      if (!origin) return callback(null, true) // Permite herramientas de test / server-to-server
 
       if (allowedOrigins.has(normalizeOrigin(origin))) {
         return callback(null, true)
@@ -160,7 +193,7 @@ app.use(
 )
 
 /**
- * 4. Middlewares de Utilidad y Parsing
+ * 4. Middlewares de Utilidad, Parsing y Protección Anti-CSRF
  */
 app.use(seoHeaders) // Inyecta headers optimizados para rastreadores
 app.use(limitadorGlobal) // Prevención de ataques de fuerza bruta (Rate-limit)
@@ -168,22 +201,74 @@ app.use(limitadorGlobal) // Prevención de ataques de fuerza bruta (Rate-limit)
 // Stripe Webhook requiere el cuerpo en formato raw para validar firmas criptográficas
 app.use("/api/payments/webhook", express.raw({ type: "application/json" }))
 
-app.use(express.json({ limit: "10mb" })) // Soporte para JSON con límite de carga
+// Límite ampliado únicamente para subida de avatar en base64
+const avatarJsonParser = express.json({ limit: "8mb" })
+app.use("/api/settings/avatar", avatarJsonParser)
+app.use("/api/users/me/banner", avatarJsonParser)
+
+app.use(express.json({ limit: "1mb" })) // Límite global contenido para evitar DoS por payload
 app.use(cookieParser()) // Habilita la lectura de cookies firmadas
 app.disable("x-powered-by") // Oculta la cabecera Express por seguridad
+
+// Protección CSRF para mutaciones autenticadas exclusivamente vía cookies
+app.use((req, res, next) => {
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
+    return next()
+  }
+
+  if (req.path === "/api/payments/webhook") {
+    return next()
+  }
+
+  const hasBearerAuth =
+    typeof req.headers.authorization === "string" &&
+    req.headers.authorization.startsWith("Bearer ")
+  const hasSessionCookie = Boolean(
+    req.cookies?.access_token || req.cookies?.refresh_token
+  )
+
+  if (!hasBearerAuth && hasSessionCookie) {
+    const rawOrigin = req.headers.origin
+    const rawReferer = req.headers.referer
+    let requestOrigin = ""
+
+    if (typeof rawOrigin === "string" && rawOrigin.trim()) {
+      requestOrigin = normalizeOrigin(rawOrigin)
+    } else if (typeof rawReferer === "string" && rawReferer.trim()) {
+      try {
+        requestOrigin = normalizeOrigin(new URL(rawReferer).origin)
+      } catch {
+        requestOrigin = ""
+      }
+    }
+
+    if (!requestOrigin || !allowedOrigins.has(requestOrigin)) {
+      return res.status(403).json({
+        error: {
+          code: "CSRF_FORBIDDEN",
+          message: "Origen de solicitud no autorizado",
+        },
+      })
+    }
+  }
+
+  next()
+})
 
 /**
  * 5. Tareas Programadas, Autenticación y Diagnóstico
  */
 cron.schedule("0 * * * *", limpiarUsuariosNoVerificados) // Mantenimiento cada hora
 
-// Middleware de diagnóstico para depurar 404s en producción
-app.use((req, _res, next) => {
-  if (req.path.startsWith("/api")) {
-    console.log(`[API Request] ${req.method} ${req.path}`)
-  }
-  next()
-})
+// Middleware de diagnóstico para depurar 404s
+if (process.env.NODE_ENV !== "production") {
+  app.use((req, _res, next) => {
+    if (req.path.startsWith("/api")) {
+      console.log(`[API Request] ${req.method} ${req.path}`)
+    }
+    next()
+  })
+}
 
 app.use(passport.initialize())
 
@@ -191,13 +276,18 @@ app.use(passport.initialize())
  * 6. Definición de Rutas de la API
  */
 
-// Healthcheck básico
-app.get("/api/health", (req, res) => {
+// Healthchecks básicos
+app.get(["/health", "/api/health"], (req, res) => {
   res.json({ message: "API CineVault operacional", status: "OK" })
 })
 
-// Documentación interactiva (Swagger)
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+// Documentación interactiva (Swagger) — deshabilitada en producción salvo habilitación explícita
+if (
+  process.env.NODE_ENV !== "production" ||
+  process.env.ENABLE_SWAGGER === "true"
+) {
+  app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec))
+}
 
 // Mapeo de routers por módulo funcional
 app.use("/", rutasSeo)

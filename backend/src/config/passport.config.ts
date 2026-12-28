@@ -26,21 +26,41 @@ passport.use(
     },
     async (accessToken, refreshToken, profile, done) => {
       try {
-        const email = profile.emails?.[0].value
-        if (!email)
+        const primaryEmail = profile.emails?.[0]
+        const email = primaryEmail?.value
+        const isEmailVerified =
+          (primaryEmail as { verified?: boolean } | undefined)?.verified !==
+            false &&
+          (profile as { _json?: { email_verified?: boolean } })._json
+            ?.email_verified !== false
+
+        if (!email || !isEmailVerified) {
           throw new Error(
-            "El perfil de Google no contiene un correo electrónico"
+            "El perfil de Google no contiene un correo electrónico verificado"
           )
+        }
 
         // 1. Intentamos localizar al usuario por su email
         let usuario = await prisma.users.findUnique({ where: { email } })
 
         // 2. Si el usuario no existe, creamos una nueva cuenta verificada automáticamente
         if (!usuario) {
+          const baseUsername =
+            (profile.displayName || email.split("@")[0] || "cinephile")
+              .replace(/[^a-zA-Z0-9_]/g, "_")
+              .slice(0, 32) || "cinephile"
+          const existingByName = await prisma.users.findUnique({
+            where: { username: baseUsername },
+            select: { id: true },
+          })
+          const finalUsername = existingByName
+            ? `${baseUsername.slice(0, 24)}_${randomBytes(3).toString("hex")}`
+            : baseUsername
+
           usuario = await prisma.users.create({
             data: {
               email,
-              username: profile.displayName,
+              username: finalUsername,
               // Asignamos un password aleatorio inalcanzable para cuentas OAuth
               password: randomBytes(32).toString("hex"),
               google_id: profile.id,
@@ -48,11 +68,19 @@ passport.use(
             },
           })
         }
-        // 3. Si existe pero no tiene Google ID, vinculamos la cuenta actual
+        // 3. Si existe pero no tiene Google ID, vinculamos la cuenta actual de forma segura
         else if (!usuario.google_id) {
           usuario = await prisma.users.update({
             where: { email },
-            data: { google_id: profile.id },
+            data: {
+              google_id: profile.id,
+              ...(usuario.is_verified
+                ? {}
+                : {
+                    is_verified: true,
+                    password: randomBytes(32).toString("hex"),
+                  }),
+            },
           })
         }
 

@@ -10,6 +10,14 @@ describe("2FA verify schema", () => {
     expect(res.success).toBe(true)
   })
 
+  it("acepta código de recuperación XXXX-XXXX", () => {
+    const res = twoFAVerifySchema.safeParse({
+      codigo: "A1B2-C3D4",
+      tokenTemporal: "t",
+    })
+    expect(res.success).toBe(true)
+  })
+
   it("rechaza sin codigo", () => {
     const res = twoFAVerifySchema.safeParse({ tokenTemporal: "t" })
     expect(res.success).toBe(false)

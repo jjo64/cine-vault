@@ -39,12 +39,16 @@ export async function exportStats(req: Request, res: Response) {
       return res.send("date,media_type,title,release_date,genres,directors");
     }
 
-    const headers = Object.keys(data[0]).join(",");
+    const sanitizeCsvCell = (val: unknown) => {
+      const text = String(val ?? "")
+      const neutralized = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
+      return `"${neutralized.replace(/"/g, '""')}"`
+    }
+
+    const headers = Object.keys(data[0]).map(sanitizeCsvCell).join(",")
     const rows = data.map((row) =>
-      Object.values(row)
-        .map((val) => `"${String(val || "").replace(/"/g, '""')}"`)
-        .join(",")
-    );
+      Object.values(row).map(sanitizeCsvCell).join(",")
+    )
     const csvContent = "\uFEFF" + [headers, ...rows].join("\n"); // Inyecta el BOM UTF-8 para Excel
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");

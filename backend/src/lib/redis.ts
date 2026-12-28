@@ -18,12 +18,39 @@ interface RedisLike {
   setex(key: string, seconds: number, value: string): Promise<"OK" | null>
   del(...keys: string[]): Promise<number>
   keys(pattern: string): Promise<string[]>
+  scan?(cursor: string | number, ...args: unknown[]): Promise<[string, string[]]>
   incr(key: string): Promise<number>
   expire(key: string, seconds: number): Promise<number>
   lpush(key: string, ...values: string[]): Promise<number>
   ltrim(key: string, start: number, stop: number): Promise<void | "OK">
   lrange(key: string, start: number, stop: number): Promise<string[]>
   on(event: string, listener: (...args: unknown[]) => void): this
+}
+
+const REDIS_COOLDOWN_MS = 5 * 60 * 1000
+const ERROR_LOG_THROTTLE_MS = 30 * 1000
+let redisCooldownUntil = 0
+let lastRedisErrorLogAt = 0
+
+export const isRedisReady = (): boolean => Date.now() >= redisCooldownUntil
+
+export const handleRedisError = (context: string, err: unknown): void => {
+  const message =
+    err instanceof Error ? err.message : typeof err === "string" ? err : String(err)
+
+  if (
+    message.includes("max requests limit exceeded") ||
+    message.includes("WRONGPASS") ||
+    message.includes("NOPERM")
+  ) {
+    redisCooldownUntil = Date.now() + REDIS_COOLDOWN_MS
+  }
+
+  const now = Date.now()
+  if (now - lastRedisErrorLogAt >= ERROR_LOG_THROTTLE_MS) {
+    lastRedisErrorLogAt = now
+    console.error(`[Redis:${context}]`, message)
+  }
 }
 
 /**
@@ -89,6 +116,14 @@ const createInMemoryRedis = (): RedisLike => {
       const allKeys = new Set([...kv.keys(), ...lists.keys()])
       return Array.from(allKeys).filter((key) => regex.test(key))
     },
+    async scan(_cursor: string | number, ...args: unknown[]) {
+      const parts = args.map(String)
+      const matchIdx = parts.indexOf("MATCH")
+      const pattern = matchIdx !== -1 ? parts[matchIdx + 1] : "*"
+      const regex = new RegExp("^" + pattern.replace(/\*/g, ".*") + "$")
+      const allKeys = new Set([...kv.keys(), ...lists.keys()])
+      return ["0", Array.from(allKeys).filter((key) => regex.test(key))]
+    },
     async incr(key: string) {
       if (isExpired(key)) {
         kv.delete(key)
@@ -99,7 +134,7 @@ const createInMemoryRedis = (): RedisLike => {
       return current
     },
     async expire(key: string, seconds: number) {
-      if (!kv.has(key)) return 0
+      if (!kv.has(key) && !lists.has(key)) return 0
       expiry.set(key, Date.now() + seconds * 1000)
       return 1
     },
@@ -142,8 +177,28 @@ const buildRedisClient = (): RedisLike => {
   const redisUrl = process.env.REDIS_URL
   const baseOpts = {
     lazyConnect: true,
-    password: process.env.REDIS_PASSWORD,
-    username: process.env.REDIS_USERNAME,
+    maxRetriesPerRequest: 2,
+    enableOfflineQueue: false,
+    connectTimeout: 5000,
+    commandTimeout: 3000,
+    retryStrategy(times: number) {
+      if (!isRedisReady() || times > 5) {
+        if (times > 5) {
+          redisCooldownUntil = Date.now() + REDIS_COOLDOWN_MS
+        }
+        return null
+      }
+      return Math.min(times * 2000, 30000)
+    },
+    reconnectOnError(err: Error) {
+      if (err.message.includes("max requests limit exceeded")) {
+        redisCooldownUntil = Date.now() + REDIS_COOLDOWN_MS
+        return false
+      }
+      return false
+    },
+    ...(process.env.REDIS_PASSWORD ? { password: process.env.REDIS_PASSWORD } : {}),
+    ...(process.env.REDIS_USERNAME ? { username: process.env.REDIS_USERNAME } : {}),
   }
 
   const client = redisUrl
@@ -154,7 +209,16 @@ const buildRedisClient = (): RedisLike => {
         ...baseOpts,
       })
 
-  client.on("error", (err) => console.error("Redis Error:", err))
+  client.on("error", (err) => {
+    handleRedisError("client", err)
+    if (
+      err instanceof Error &&
+      err.message.includes("max requests limit exceeded")
+    ) {
+      client.disconnect(false)
+    }
+  })
+
   return client
 }
 

@@ -14,8 +14,12 @@ import {
  * Obtiene la información biográfica detallada de una persona.
  */
 export const personInformation = async (req: Request, res: Response) => {
-  const idOrSlug = req.params.id as string
-  const personId = parseInt(idOrSlug.split("-")[0])
+  const idOrSlug = String(req.params.id || "")
+  const match = idOrSlug.match(/^(\d+)(?:-|$)/)
+  const personId = match ? Number(match[1]) : NaN
+  if (!Number.isInteger(personId) || personId <= 0) {
+    return res.status(400).json({ error: "Identificador de persona inválido" })
+  }
   const datos = await obtenerPersonaService(personId)
   res.status(200).json(datos)
 }
@@ -27,8 +31,12 @@ export const personInformationCombined = async (
   req: Request,
   res: Response
 ) => {
-  const idOrSlug = req.params.id as string
-  const personId = parseInt(idOrSlug.split("-")[0])
+  const idOrSlug = String(req.params.id || "")
+  const match = idOrSlug.match(/^(\d+)(?:-|$)/)
+  const personId = match ? Number(match[1]) : NaN
+  if (!Number.isInteger(personId) || personId <= 0) {
+    return res.status(400).json({ error: "Identificador de persona inválido" })
+  }
   const datos = await obtenerCreditosCombinadosPersonaService(personId)
   res.status(200).json(datos)
 }

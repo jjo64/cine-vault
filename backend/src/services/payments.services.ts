@@ -9,7 +9,7 @@
 import "dotenv/config"
 import Stripe from "stripe"
 import { NotFoundError, ValidationError } from "../errors/AppErrors.js"
-import { redis } from "../lib/redis.js"
+import { handleRedisError, isRedisReady, redis } from "../lib/redis.js"
 import { prisma } from "../lib/prisma.js"
 import { paymentsRepository } from "../repositories/PaymentsRepository.js"
 
@@ -164,15 +164,21 @@ export async function processWebhookEventService(
     throw new ValidationError("Webhook inválido")
   }
 
-  // Idempotencia básica: garantizar que procesamos cada evento una única vez.
-  const seen = await redis.set(
-    `stripe:event:${event.id}`,
-    "1",
-    "EX",
-    60 * 60 * 24,
-    "NX"
-  )
-  if (seen !== "OK") return
+  // Idempotencia básica: garantizar que procesamos cada evento una única vez (fail-open si Redis falla).
+  if (isRedisReady()) {
+    try {
+      const seen = await redis.set(
+        `stripe:event:${event.id}`,
+        "1",
+        "EX",
+        60 * 60 * 24,
+        "NX"
+      )
+      if (seen !== "OK") return
+    } catch (error) {
+      handleRedisError(`stripe:event:${event.id}`, error)
+    }
+  }
 
   switch (event.type) {
     /**
@@ -182,6 +188,16 @@ export async function processWebhookEventService(
       const session = event.data.object as Stripe.Checkout.Session
       const userId = Number(session.metadata?.userId)
       const plan = session.metadata?.plan as "vip" | "pro"
+      if (!Number.isInteger(userId) || userId <= 0 || !["vip", "pro"].includes(plan)) {
+        throw new ValidationError("Metadata de suscripción inválida en webhook")
+      }
+
+      const stripeSubId = session.subscription as string
+      if (stripeSubId) {
+        const existingSub =
+          await paymentsRepository.findSubscriptionByProviderId(stripeSubId)
+        if (existingSub) break
+      }
 
       const hoy = new Date()
       const finSuscripcion = new Date()
@@ -192,7 +208,7 @@ export async function processWebhookEventService(
         plan,
         startDate: hoy,
         endDate: finSuscripcion,
-        stripeSubscriptionId: session.subscription as string,
+        stripeSubscriptionId: stripeSubId,
         amountTotal: (session.amount_total ?? 0) / 100,
         currency: session.currency ?? "eur",
         providerPaymentId: session.payment_intent as string,

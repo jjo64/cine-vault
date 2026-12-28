@@ -17,6 +17,10 @@ export interface PayloadAcceso {
   role: "admin" | "editor" | "user"
   /** Estado de verificación del correo electrónico */
   is_verified: boolean
+  /** Tipo de token para evitar uso de tokens temporales como tokens de acceso */
+  token_type?: "access" | "2fa_pending"
+  /** Bandera explícita de 2FA pendiente */
+  two_factor_pending?: boolean
   /** Nivel de suscripción (inyectado dinámicamente por la capa de permisos) */
   membership?: string
 }
@@ -41,6 +45,14 @@ declare module "express-serve-static-core" {
  * Facilita el tipado en controladores y servicios.
  */
 export type SolicitudAutenticada = Request
+
+const isValidAccessPayload = (payload: PayloadAcceso | null | undefined): boolean =>
+  Boolean(
+    payload &&
+      typeof payload.user_id === "number" &&
+      payload.two_factor_pending !== true &&
+      (!payload.token_type || payload.token_type === "access")
+  )
 
 /**
  * Middleware que intercepta peticiones y valida la presencia de una sesión activa.
@@ -70,6 +82,14 @@ export const middlewareAutenticacion = (
   try {
     // Verificación criptográfica del token
     const payload = jwt.verify(token, process.env.JWT_SECRET!) as PayloadAcceso
+
+    if (!isValidAccessPayload(payload)) {
+      return next(
+        new UnauthorizedError(
+          "El token proporcionado no es válido para acceder a este recurso"
+        )
+      )
+    }
 
     // Inyección de la identidad en el objeto request para acceso compartido
     req.user = payload
@@ -104,7 +124,9 @@ export const middlewareAutenticacionOpcional = (
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET!) as PayloadAcceso
-    req.user = payload
+    if (isValidAccessPayload(payload)) {
+      req.user = payload
+    }
   } catch {
     // Ignorar tokens expirados/inválidos en auth opcional
   }

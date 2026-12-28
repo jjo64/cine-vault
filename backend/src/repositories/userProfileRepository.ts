@@ -219,6 +219,8 @@ export class UserProfileRepository implements IUserProfileRepository {
           },
         },
       },
+      orderBy: { id: "asc" },
+      take: 200,
     }) as Promise<UserSummary[]>
   }
 

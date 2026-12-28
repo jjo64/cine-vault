@@ -8,10 +8,15 @@ import {
 } from "../services/authServices";
 import { notify } from "../lib/notify";
 
-export const socket = io(import.meta.env.VITE_API_URL, {
-  withCredentials: true,
-  autoConnect: false,
-});
+export const socket = io(
+  String(import.meta.env.VITE_API_URL || "https://api.cinevault.art")
+    .trim()
+    .replace(/\/+$/, ""),
+  {
+    withCredentials: true,
+    autoConnect: false,
+  },
+);
 
 export const conectarSocket = (token: string) => {
   socket.auth = { token };
@@ -63,7 +68,10 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
   const getUserIdFromToken = (token: string): number | null => {
     try {
-      const payload = JSON.parse(atob(token.split(".")[1] || "")) as {
+      const base64Url = token.split(".")[1] || "";
+      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+      const payload = JSON.parse(atob(padded)) as {
         user_id?: unknown;
       };
       return typeof payload.user_id === "number" ? payload.user_id : null;

@@ -86,6 +86,7 @@ export const crearTokenAcceso = (
     user_id: idUsuario,
     role: rol as PayloadAcceso["role"],
     is_verified: isVerified,
+    token_type: "access",
   }
   return jwt.sign(payload, process.env.JWT_SECRET!, {
     expiresIn: EXPIRACION_TOKEN_ACCESO,
@@ -94,7 +95,7 @@ export const crearTokenAcceso = (
 
 /**
  * Genera un Refresh Token, crea una sesión en DB y devuelve el token.
- * Se guarda el HASH del token en DB para mayor seguridad (Slow lookup).
+ * Se almacena únicamente el HASH SHA-256 del token para evitar exposición ante filtraciones de DB.
  *
  * @param idUsuario - ID del usuario solicitante.
  * @returns Objeto con el token en texto plano y el ID de sesión.
@@ -106,11 +107,12 @@ export const crearTokenRefresco = async (idUsuario: number) => {
     process.env.REFRESH_SECRET!,
     { expiresIn: `${DIAS_EXPIRACION_TOKEN_REFRESCO}d` }
   )
+  const tokenHash = hashearToken(token)
 
   await sessionRepository.create({
     id: idSesion,
-    refresh_token: token, // Se almacena por compatibilidad, pero se valida por hash
-    token_hash: hashearToken(token),
+    refresh_token: tokenHash,
+    token_hash: tokenHash,
     users: { connect: { id: idUsuario } },
     expires_at: new Date(
       Date.now() + DIAS_EXPIRACION_TOKEN_REFRESCO * 24 * 60 * 60 * 1000

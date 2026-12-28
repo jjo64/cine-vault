@@ -47,6 +47,8 @@ export const getPopular = async (_req: Request, res: Response) => {
   res.json(data)
 }
 
+const SAFE_MOVIE_PARAM = /^[a-zA-Z0-9_-]{1,120}$/
+
 /**
  * Motor de búsqueda de películas.
  */
@@ -54,10 +56,14 @@ export const search = async (req: Request, res: Response) => {
   const query = String(req.query.q || "").trim()
   const page = String(req.query.page || "1").trim()
 
-  if (!query) {
+  if (!query || query.length > 120) {
     return res
       .status(400)
-      .json({ message: "Se requiere un término de búsqueda." })
+      .json({ message: "Término de búsqueda inválido." })
+  }
+
+  if (!/^\d+$/.test(page)) {
+    return res.status(400).json({ message: "Página inválida." })
   }
 
   const data = await getOSet(
@@ -73,48 +79,43 @@ export const search = async (req: Request, res: Response) => {
  * Obtiene el detalle profundo de una película por ID o Slug.
  */
 export const getDetail = async (req: Request, res: Response) => {
-  const idOrSlug = req.params.idOrSlug as string
-  let movieId: number = parseInt(idOrSlug)
+  const idOrSlug = String(req.params.idOrSlug || "").trim()
+  if (!SAFE_MOVIE_PARAM.test(idOrSlug)) {
+    return res.status(400).json({ message: "Identificador de película inválido" })
+  }
+  let movieId: number = /^\d+$/.test(idOrSlug) ? parseInt(idOrSlug, 10) : NaN
 
   // 1. Resolución de Slug a ID si es necesario
   if (isNaN(movieId)) {
-    console.log(`[MoviesController] Resolviendo slug: ${idOrSlug}`)
     movieId = await MovieService.resolveMovieIdFromSlug(idOrSlug)
     if (!movieId) {
-      console.warn(`[MoviesController] No se pudo resolver el slug: ${idOrSlug}`)
       return res.status(404).json({ message: "Película no encontrada (Slug no resuelto)" })
     }
   }
 
-  console.log(`[MoviesController] Obteniendo detalle para ID: ${movieId}`)
-
   // 2. Obtención de metadatos expandidos
-  try {
-    const detalle = await getOSet(
-      `tmdb:movie:${movieId}`,
-      () => MovieService.getMovieDetails(movieId),
-      TTL_DETALLE
-    )
+  const detalle = await getOSet(
+    `tmdb:movie:${movieId}`,
+    () => MovieService.getMovieDetails(movieId),
+    TTL_DETALLE
+  )
 
-    if (!detalle) {
-      console.warn(`[MoviesController] TMDB no devolvió datos para ID: ${movieId}`)
-      return res.status(404).json({ message: "La película no existe en TMDB" })
-    }
-
-    res.status(200).json(detalle)
-  } catch (error: any) {
-    console.error(`[MoviesController] ERROR CRÍTICO para ID ${movieId}:`, error)
-    // Propagar al manejador global pero con contexto
-    throw error
+  if (!detalle) {
+    return res.status(404).json({ message: "La película no existe en TMDB" })
   }
+
+  res.status(200).json(detalle)
 }
 
 /**
  * Obtiene películas similares a una dada por ID o Slug.
  */
 export const getSimilar = async (req: Request, res: Response) => {
-  const idOrSlug = req.params.idOrSlug as string
-  let movieId: number = parseInt(idOrSlug)
+  const idOrSlug = String(req.params.idOrSlug || "").trim()
+  if (!SAFE_MOVIE_PARAM.test(idOrSlug)) {
+    return res.status(400).json({ message: "Identificador de película inválido" })
+  }
+  let movieId: number = /^\d+$/.test(idOrSlug) ? parseInt(idOrSlug, 10) : NaN
 
   if (isNaN(movieId)) {
     const resolvedId = await getOSet(

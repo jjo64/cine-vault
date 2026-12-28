@@ -37,7 +37,7 @@ describe("middlewareAutenticacion", () => {
 
   it("adjunta req.user y llama next cuando el token es válido", () => {
     const token = jwt.sign(
-      { user_id: 1, role: "user", is_verified: true },
+      { user_id: 1, role: "user", is_verified: true, token_type: "access" },
       process.env.JWT_SECRET!
     )
     const req = makeReq(token)
@@ -48,5 +48,22 @@ describe("middlewareAutenticacion", () => {
 
     expect(req.user?.user_id).toBe(1)
     expect(next).toHaveBeenCalledOnce()
+    expect(next.mock.calls[0][0]).toBeUndefined()
+  })
+
+  it("rechaza tokens temporales de 2FA pendiente para evitar bypass", () => {
+    const tempToken = jwt.sign(
+      { user_id: 1, two_factor_pending: true, token_type: "2fa_pending" },
+      process.env.JWT_SECRET!
+    )
+    const req = makeReq(tempToken)
+    const res = {} as unknown as Parameters<typeof middlewareAutenticacion>[1]
+    const next = vi.fn()
+
+    middlewareAutenticacion(req, res, next)
+
+    expect(req.user).toBeUndefined()
+    expect(next).toHaveBeenCalledOnce()
+    expect(next.mock.calls[0][0]).toBeInstanceOf(UnauthorizedError)
   })
 })

@@ -5,13 +5,14 @@
  * base de datos principal (Prisma) y en las APIs externas (TMDB).
  */
 
-import { redis } from "../lib/redis.js"
+import { handleRedisError, isRedisReady, redis } from "../lib/redis.js"
 
 /**
  * Inicializa la conexión con el servidor Redis si el cliente se encuentra
  * en estado de espera o cerrado. Soporta mocks en entornos de test.
  */
 export const conectarRedis = async () => {
+  if (!isRedisReady()) return
   const client = redis as unknown as {
     status?: string
     connect?: () => Promise<void>
@@ -37,22 +38,26 @@ export const getOSet = async <T>(
   fn: () => Promise<T>,
   ttl: number = TTL_DEFAULT
 ): Promise<T> => {
-  try {
-    const cached = await redis.get(key)
-    if (cached) {
-      return JSON.parse(cached) as T
+  if (isRedisReady()) {
+    try {
+      const cached = await redis.get(key)
+      if (cached) {
+        return JSON.parse(cached) as T
+      }
+    } catch (error) {
+      handleRedisError(`get:${key}`, error)
     }
-  } catch (error) {
-    console.error(`[Redis] Error de lectura para la clave ${key}:`, error)
   }
 
   const resultado = await fn()
 
-  try {
-    // Establece el valor con expiración automática.
-    await redis.setex(key, ttl, JSON.stringify(resultado))
-  } catch (error) {
-    console.error(`[Redis] Error de escritura para la clave ${key}:`, error)
+  if (resultado !== null && resultado !== undefined && isRedisReady()) {
+    try {
+      // Establece el valor con expiración automática.
+      await redis.setex(key, ttl, JSON.stringify(resultado))
+    } catch (error) {
+      handleRedisError(`setex:${key}`, error)
+    }
   }
 
   return resultado
@@ -63,19 +68,45 @@ export const getOSet = async <T>(
  * Útil para mantener la integridad tras operaciones de escritura (POST/PATCH/DELETE).
  */
 export const invalidarCache = async (...keys: string[]) => {
-  if (keys.length > 0) {
+  if (keys.length === 0 || !isRedisReady()) return
+  try {
     await redis.del(...keys)
+  } catch (error) {
+    handleRedisError("del", error)
   }
 }
 
 /**
- * Busca e invalida todas las claves que coincidan con un patrón glob.
+ * Busca e invalida todas las claves que coincidan con un patrón glob usando SCAN.
  * @param patron - Ejemplo: "perfil:*" para borrar todos los perfiles cacheados.
  */
 export const invalidarPatron = async (patron: string) => {
-  const keys = await redis.keys(patron)
-  if (keys.length > 0) {
-    await redis.del(...keys)
+  if (!isRedisReady()) return
+  try {
+    if (typeof redis.scan === "function") {
+      let cursor = "0"
+      do {
+        const [nextCursor, keys] = await redis.scan(
+          cursor,
+          "MATCH",
+          patron,
+          "COUNT",
+          100
+        )
+        cursor = nextCursor
+        if (keys.length > 0) {
+          await redis.del(...keys)
+        }
+      } while (cursor !== "0")
+      return
+    }
+
+    const keys = await redis.keys(patron)
+    if (keys.length > 0) {
+      await redis.del(...keys)
+    }
+  } catch (error) {
+    handleRedisError(`invalidarPatron:${patron}`, error)
   }
 }
 

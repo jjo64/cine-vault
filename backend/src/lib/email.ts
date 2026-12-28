@@ -70,6 +70,19 @@ const sendEmail = async ({ to, subject, html, text, from }: EmailPayload) => {
   return result
 }
 
+const escapeHtml = (value: string) =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+
+const safeHref = (value: string) => {
+  const trimmed = String(value || "").trim()
+  return /^https?:\/\//i.test(trimmed) ? escapeHtml(trimmed) : "#"
+}
+
 /**
  * Envía el correo de verificación de cuenta inicial.
  */
@@ -81,7 +94,7 @@ export const enviarCorreoVerificacion = async (
     process.env.EMAIL_PUBLIC_URL ||
     process.env.FRONTEND_URL ||
     "http://localhost:5173"
-  const link = `${publicAppBase}/verify-email?token=${token}`
+  const link = `${publicAppBase}/verify-email?token=${encodeURIComponent(token)}`
 
   return sendEmail({
     to: email,
@@ -95,7 +108,7 @@ export const enviarCorreoVerificacion = async (
             <p style="margin:14px 0 0;color:#9ba3b4;font-size:16px;line-height:1.5;">Tu sala está lista. Solo falta confirmar tu email para empezar a guardar películas, reseñas y rituales nocturnos.</p>
           </div>
           <div style="padding:24px 26px 26px;">
-            <a href="${link}" style="display:inline-block;text-decoration:none;background:#d4af7a;color:#0a0b10;padding:11px 18px;border-radius:2px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700;">Verificar mi cuenta</a>
+            <a href="${safeHref(link)}" style="display:inline-block;text-decoration:none;background:#d4af7a;color:#0a0b10;padding:11px 18px;border-radius:2px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-family:Arial,sans-serif;font-weight:700;">Verificar mi cuenta</a>
             <p style="margin:18px 0 0;color:#7a7f8b;font-size:13px;line-height:1.55;">Si no solicitaste esta cuenta, puedes ignorar este mensaje.</p>
           </div>
         </div>
@@ -112,7 +125,7 @@ export const enviarCorreoResetPassword = async (
   email: string,
   token: string
 ) => {
-  const link = `${process.env.BACKEND_URL}/api/auth/reset-password?token=${token}`
+  const link = `${process.env.BACKEND_URL}/api/auth/reset-password?token=${encodeURIComponent(token)}`
   return sendEmail({
     to: email,
     subject: "CineVault · Restablecer contraseña",
@@ -120,7 +133,7 @@ export const enviarCorreoResetPassword = async (
       <h2>Restablecimiento de credenciales</h2>
       <p>Hemos recibido una solicitud para modificar la contraseña de acceso a tu bóveda.</p>
       <p>Por seguridad, este enlace expirará en <strong>15 minutos</strong>.</p>
-      <a href="${link}">Restablecer contraseña ahora</a>
+      <a href="${safeHref(link)}">Restablecer contraseña ahora</a>
       <p>Si no has solicitado este cambio, te recomendamos actualizar tu seguridad.</p>
     `,
     text: `Restablece tu contraseña en CineVault mediante este enlace: ${link}`,
@@ -134,7 +147,7 @@ export const enviarCorreoBackupCodes = async (
   email: string,
   codes: string[]
 ) => {
-  const listado = codes.map((c) => `<li>${c}</li>`).join("")
+  const listado = codes.map((c) => `<li>${escapeHtml(c)}</li>`).join("")
   return sendEmail({
     to: email,
     subject: "CineVault · Tus códigos de respaldo 2FA",
@@ -162,9 +175,9 @@ export const enviarCorreoRecomendacion = async (
     to: email,
     subject: `Recomendación nocturna: ${titulo}`,
     html: `
-      <h2>${titulo}</h2>
-      <p>${descripcion}</p>
-      <a href="${url}">Ver detalle en CineVault</a>
+      <h2>${escapeHtml(titulo)}</h2>
+      <p>${escapeHtml(descripcion)}</p>
+      <a href="${safeHref(url)}">Ver detalle en CineVault</a>
     `,
     text: `${titulo}\n${descripcion}\n${url}`,
   })
@@ -188,8 +201,8 @@ export const enviarCorreoReciboStripe = async (
     html: `
       <h2>Gracias por tu suscripción</h2>
       <p>Hemos procesado el pago de tu membresía CineVault correctamente.</p>
-      <p>Importe total: ${total} ${currency.toUpperCase()}</p>
-      <a href="${invoiceUrl}">Descargar recibo oficial</a>
+      <p>Importe total: ${escapeHtml(total)} ${escapeHtml(currency.toUpperCase())}</p>
+      <a href="${safeHref(invoiceUrl)}">Descargar recibo oficial</a>
     `,
     text: `Confirmación de pago CineVault por un total de ${total} ${currency.toUpperCase()} - Recibo: ${invoiceUrl}`,
   })

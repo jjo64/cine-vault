@@ -36,17 +36,24 @@ export const changePasswordSchema = z.object({
 export const twoFAConfirmSchema = z.object({
   codigo: z
     .string()
+    .trim()
     .length(6, "El código TOTP debe tener exactamente 6 dígitos"),
 })
 
 /**
  * Esquema para la verificación del 2FA durante el flujo de Login.
- * Incluye soporte para el reconocimiento de dispositivos de confianza.
+ * Soporta códigos TOTP (6 dígitos) y códigos de recuperación (XXXX-XXXX).
  */
 export const twoFAVerifySchema = z.object({
   codigo: z
     .string()
-    .length(6, "El código TOTP debe tener exactamente 6 dígitos"),
+    .trim()
+    .min(6, "El código debe tener al menos 6 caracteres")
+    .max(16, "El código es demasiado largo")
+    .refine(
+      (val) => /^\d{6}$/.test(val) || /^[a-zA-Z0-9]{4}-?[a-zA-Z0-9]{4}$/.test(val),
+      "Formato de código 2FA o de recuperación inválido"
+    ),
   tokenTemporal: z.string().min(1, "El token de sesión temporal es requerido"),
   rememberDevice: z.boolean().optional(),
 })

@@ -33,20 +33,17 @@ export function ReviewCard({
   const navigate = useNavigate();
   const openReviewThread = () => navigate(reviewHref(review));
 
-  const richText = review.text
-    .replace(
-      /<b>/g,
-      `<strong style="color: var(--color-text); font-style: normal; font-weight: 500">`,
-    )
+  const richText = (review.text ?? "")
+    .replace(/<b>/g, "<strong>")
     .replace(/<\/b>/g, "</strong>");
 
   const safeHtml =
     typeof window !== "undefined"
-      ? DOMPurify.sanitize(richText ?? "", {
+      ? DOMPurify.sanitize(richText, {
           ALLOWED_TAGS: ["b", "i", "em", "strong", "br", "p", "span"],
-          ALLOWED_ATTR: ["style"],
+          ALLOWED_ATTR: [],
         })
-      : (richText ?? "");
+      : richText.replace(/<[^>]*>/g, "");
 
   if (compact) {
     return (

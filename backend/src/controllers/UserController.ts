@@ -49,7 +49,14 @@ export const obtenerUsuarioPorId = async (req: Request, res: Response) => {
         token,
         process.env.JWT_SECRET!
       ) as PayloadAcceso
-      viewerId = payload.user_id
+      if (
+        payload &&
+        typeof payload.user_id === "number" &&
+        payload.two_factor_pending !== true &&
+        (!payload.token_type || payload.token_type === "access")
+      ) {
+        viewerId = payload.user_id
+      }
     } catch {
       viewerId = null
     }

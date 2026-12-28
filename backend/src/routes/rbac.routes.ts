@@ -27,6 +27,19 @@ import {
   verificarPermiso,
   verificarPropietarioOPermiso,
 } from "../middlewares/rbac.middleware.js"
+import {
+  validarBody,
+  validarParams,
+  validarQuery,
+} from "../middlewares/validation.middleware.js"
+import { idParamSchema } from "../schemas/common.js"
+import {
+  changeUserRoleSchema,
+  createNewsSchema,
+  resolveReportAdminSchema,
+  updateNewsSchema,
+  userActivityQuerySchema,
+} from "../schemas/rbac.js"
 
 /**
  * @swagger
@@ -53,6 +66,7 @@ const router = Router()
 router.delete(
   "/reviews/:id",
   middlewareAutenticacion,
+  validarParams(idParamSchema),
   verificarPropietarioOPermiso(
     PERMISOS.BORRAR_REVIEWS_AJENAS,
     async (req: Request) => {
@@ -83,6 +97,7 @@ router.post(
   "/news",
   middlewareAutenticacion,
   verificarPermiso(PERMISOS.GESTIONAR_NOTICIAS),
+  validarBody(createNewsSchema),
   manejadorAsincrono(createNews)
 )
 
@@ -99,13 +114,16 @@ router.post(
 router.patch(
   "/news/:id",
   middlewareAutenticacion,
+  validarParams(idParamSchema),
   verificarPermiso(PERMISOS.GESTIONAR_NOTICIAS),
+  validarBody(updateNewsSchema),
   manejadorAsincrono(updateNews)
 )
 
 router.delete(
   "/news/:id",
   middlewareAutenticacion,
+  validarParams(idParamSchema),
   verificarPermiso(PERMISOS.GESTIONAR_NOTICIAS),
   manejadorAsincrono(deleteNews)
 )
@@ -140,7 +158,9 @@ router.get(
 router.patch(
   "/reports/:id",
   middlewareAutenticacion,
+  validarParams(idParamSchema),
   verificarPermiso(PERMISOS.GESTIONAR_REPORTES),
+  validarBody(resolveReportAdminSchema),
   manejadorAsincrono(resolveReport)
 )
 
@@ -160,7 +180,9 @@ router.patch(
 router.patch(
   "/users/:id/role",
   middlewareAutenticacion,
+  validarParams(idParamSchema),
   verificarPermiso(PERMISOS.CAMBIAR_ROL_USUARIOS),
+  validarBody(changeUserRoleSchema),
   manejadorAsincrono(changeUserRole)
 )
 
@@ -175,6 +197,7 @@ router.get(
   "/users/activity",
   middlewareAutenticacion,
   verificarPermiso(PERMISOS.VER_ACTIVIDAD_USUARIOS),
+  validarQuery(userActivityQuerySchema),
   manejadorAsincrono(getUserActivityLog)
 )
 

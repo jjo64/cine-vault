@@ -53,6 +53,7 @@ import {
   twoFAConfirmSchema,
   twoFAVerifySchema,
 } from "../schemas/auth.js"
+import { tokenParamSchema } from "../schemas/common.js"
 
 const router = Router()
 
@@ -101,12 +102,22 @@ router.post(
  */
 
 // Verificación de email mediante tokens
-router.post("/verify-email/:token", manejadorAsincrono(verificarEmail))
-router.get("/verify-email", manejadorAsincrono(verificarEmailDesdeQuery))
+router.post(
+  "/verify-email/:token",
+  limitadorAuth,
+  validarParams(tokenParamSchema),
+  manejadorAsincrono(verificarEmail)
+)
+router.get(
+  "/verify-email",
+  limitadorAuth,
+  manejadorAsincrono(verificarEmailDesdeQuery)
+)
 
 // Ciclo de vida de tokens y contraseñas
 router.post(
   "/reset-password",
+  limitadorAuth,
   validarBody(resetPasswordSchema),
   manejadorAsincrono(resetearContrasena)
 )
@@ -169,6 +180,8 @@ router.post(
 router.post(
   "/2fa/desactivar",
   middlewareAutenticacion,
+  limitadorAuth,
+  validarBody(twoFAConfirmSchema),
   manejadorAsincrono(desactivar2FA)
 )
 router.post(

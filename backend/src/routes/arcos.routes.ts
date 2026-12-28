@@ -40,6 +40,30 @@ const router = Router()
 
 /**
  * ---------------------------------------------------------------------------
+ * BLOQUE: GESTIÓN PERSONAL Y MODERACIÓN (Antes de /:id para evitar sombreado)
+ * ---------------------------------------------------------------------------
+ */
+
+// Listado y detalle de arcos propios
+router.get("/mine", middlewareAutenticacion, manejadorAsincrono(getMyArcos))
+router.get(
+  "/mine/:id",
+  middlewareAutenticacion,
+  validarParams(arcoIdParamsSchema),
+  manejadorAsincrono(getMyArcoById)
+)
+
+// Panel de moderación y gestión de estatus de arcos
+router.get(
+  "/moderation",
+  middlewareAutenticacion,
+  verificarPermiso(PERMISOS.GESTIONAR_ARCOS),
+  validarQuery(listArcosModeracionQuerySchema),
+  manejadorAsincrono(getArcosModeration)
+)
+
+/**
+ * ---------------------------------------------------------------------------
  * BLOQUE: EXPLORACIÓN PÚBLICA
  * ---------------------------------------------------------------------------
  */
@@ -52,21 +76,6 @@ router.get(
   "/:id",
   validarParams(arcoIdParamsSchema),
   manejadorAsincrono(getArcoById)
-)
-
-/**
- * ---------------------------------------------------------------------------
- * BLOQUE: GESTIÓN PERSONAL (Mis Arcos)
- * ---------------------------------------------------------------------------
- */
-
-// Listado y detalle de arcos propios
-router.get("/mine", middlewareAutenticacion, manejadorAsincrono(getMyArcos))
-router.get(
-  "/mine/:id",
-  middlewareAutenticacion,
-  validarParams(arcoIdParamsSchema),
-  manejadorAsincrono(getMyArcoById)
 )
 
 // Creación y edición de borradores
@@ -105,21 +114,6 @@ router.post(
   validarParams(arcoIdParamsSchema),
   validarBody(marcarProgresoArcoSchema),
   manejadorAsincrono(marcarProgresoArco)
-)
-
-/**
- * ---------------------------------------------------------------------------
- * BLOQUE: MODERACIÓN (Solo Staff)
- * ---------------------------------------------------------------------------
- */
-
-// Panel de moderación y gestión de estatus de arcos
-router.get(
-  "/moderation",
-  middlewareAutenticacion,
-  verificarPermiso(PERMISOS.GESTIONAR_ARCOS),
-  validarQuery(listArcosModeracionQuerySchema),
-  manejadorAsincrono(getArcosModeration)
 )
 
 router.patch(

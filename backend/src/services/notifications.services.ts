@@ -7,12 +7,13 @@
 
 import type { notifications_type } from "@prisma/client"
 import { io, usuariosConectados } from "../config/socketio.config.js"
-import { redis } from "../lib/redis.js"
+import { handleRedisError, isRedisReady, redis } from "../lib/redis.js"
 import { notificationsRepository } from "../repositories/NotificationsRepository.js"
 
 // --- Constantes de Infraestructura ---
 
 const queueKey = (userId: number) => `notif:queue:${userId}`
+const NOTIF_QUEUE_TTL_SECONDS = 7 * 24 * 60 * 60
 
 // --- Servicios de Emisión y Entrega ---
 
@@ -33,7 +34,7 @@ export const emitirNotificacionService = async ({
   user_id: number
   sender_id: number | null
   type: notifications_type
-  metadata?: any
+  metadata?: unknown
 }) => {
   const notificacion = await notificationsRepository.create({
     user_id,
@@ -47,10 +48,15 @@ export const emitirNotificacionService = async ({
   if (socketId) {
     // Entrega inmediata por WebSockets
     io.to(socketId).emit("nueva_notificacion", notificacion)
-  } else {
-    // Almacenamiento temporal en Redis para entrega "push" al reconectar
-    await redis.lpush(queueKey(user_id), JSON.stringify(notificacion))
-    await redis.ltrim(queueKey(user_id), 0, 49) // Limitar a las últimas 50 notificaciones offline
+  } else if (isRedisReady()) {
+    try {
+      // Almacenamiento temporal en Redis para entrega "push" al reconectar
+      await redis.lpush(queueKey(user_id), JSON.stringify(notificacion))
+      await redis.ltrim(queueKey(user_id), 0, 49) // Limitar a las últimas 50 notificaciones offline
+      await redis.expire(queueKey(user_id), NOTIF_QUEUE_TTL_SECONDS)
+    } catch (error) {
+      handleRedisError(`emitirNotificacion:${user_id}`, error)
+    }
   }
 
   return notificacion
@@ -61,11 +67,18 @@ export const emitirNotificacionService = async ({
  * Una vez entregadas, se eliminan de la cola temporal.
  */
 export const entregarPendientesService = async (userId: number) => {
+  if (!isRedisReady()) return []
   const key = queueKey(userId)
-  const pendientes = await redis.lrange(key, 0, -1)
-  if (pendientes.length === 0) return []
 
-  await redis.del(key)
+  let pendientes: string[] = []
+  try {
+    pendientes = await redis.lrange(key, 0, -1)
+    if (pendientes.length === 0) return []
+    await redis.del(key)
+  } catch (error) {
+    handleRedisError(`entregarPendientes:${userId}`, error)
+    return []
+  }
 
   const parsed = pendientes.map((raw) => {
     try {

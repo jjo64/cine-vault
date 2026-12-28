@@ -112,10 +112,10 @@ export class UserRepository implements IUserRepository {
       select: {
         id: true,
         username: true,
-        email: true,
         role: true,
         avatar_url: true,
       },
+      take: 200,
     }) as Promise<UserWithoutPassword[]>
   }
 

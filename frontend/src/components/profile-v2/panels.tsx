@@ -805,7 +805,7 @@ function ReviewCard({
           ALLOWED_TAGS: ["b", "i", "em", "strong", "br", "p", "span"],
           ALLOWED_ATTR: [],
         })
-      : (richText ?? "");
+      : (richText ?? "").replace(/<[^>]*>/g, "");
 
   if (compact) {
     return (

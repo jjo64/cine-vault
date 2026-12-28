@@ -2,7 +2,27 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "routes": [
     {
+      "src": "/(.*)",
+      "headers": {
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' https://*.stripe.com https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://image.tmdb.org https://images.unsplash.com https://res.cloudinary.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com data: blob:; media-src 'self' https://res.cloudinary.com https: blob:; connect-src 'self' https://api.cinevault.art wss://api.cinevault.art https://*.stripe.com https://cloudflareinsights.com; frame-src 'self' https://*.stripe.com https://challenges.cloudflare.com https://www.youtube.com https://player.vimeo.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+      },
+      "continue": true
+    },
+    {
       "handle": "filesystem"
+    },
+    {
+      "src": "(?i).*\\.(php|phtml|asp|aspx|jsp|cgi|pl|py|rb|sh|env|git|bak|old|orig|sql|sqlite|db|log|ini|conf|yml|yaml|toml)$",
+      "status": 404
+    },
+    {
+      "src": "(?i)^/(wp-.*|wordpress.*|xmlrpc.*|\\.git.*|\\.env.*|\\.well-known/security\\.txt$|cgi-bin.*|actuator.*|swagger.*|api-docs.*|v[23]/api-docs.*|graphql.*|config\\.json|package\\.json|package-lock\\.json|composer\\.json|server-status|phpmyadmin.*|adminer.*|llms\\.txt)(/.*)?$",
+      "status": 404
     },
     {
       "src": "/.*",

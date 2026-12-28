@@ -8,6 +8,24 @@
 
 import { z } from "zod"
 
+const safeHttpUrlSchema = z
+  .string({ error: "La URL debe ser un texto" })
+  .trim()
+  .url("La URL no tiene un formato válido")
+  .max(500, "La URL es demasiado larga")
+  .refine((val) => /^https?:\/\//i.test(val), {
+    message: "La URL debe usar protocolo http o https",
+  })
+
+const safeCoverUrlSchema = z
+  .string({ error: "cover_url debe ser un texto" })
+  .trim()
+  .max(500, "La URL de la portada es demasiado larga")
+  .refine(
+    (val) => /^https?:\/\//i.test(val) || /^\/(?!\/)/.test(val),
+    "La URL de la portada debe ser http(s) o una ruta relativa válida"
+  )
+
 /** Esquema para añadir una película a la Bóveda personal del usuario */
 export const agregarVaultSchema = z.object({
   movie_id: z.coerce
@@ -66,11 +84,7 @@ export const createVaultSocialEntrySchema = z.object({
     .trim()
     .min(10, "El contenido debe tener al menos 10 caracteres")
     .max(5000, "El contenido no puede superar los 5000 caracteres"),
-  cover_url: z
-    .string({ error: "cover_url debe ser un texto" })
-    .trim()
-    .max(500, "La URL de la portada es demasiado larga")
-    .optional(),
+  cover_url: safeCoverUrlSchema.optional(),
   duration_label: z
     .string({ error: "duration_label debe ser un texto" })
     .trim()
@@ -105,11 +119,7 @@ export const updateVaultSocialEntrySchema = z
       .min(10, "Contenido insuficiente")
       .max(5000, "Contenido demasiado largo")
       .optional(),
-    cover_url: z
-      .string({ error: "cover_url debe ser un texto" })
-      .trim()
-      .max(500)
-      .optional(),
+    cover_url: safeCoverUrlSchema.optional(),
     duration_label: z.string().trim().max(32).optional(),
     is_public: z.boolean().optional(),
   })
@@ -132,9 +142,9 @@ export const crearVideoSchema = z.object({
   title: z.string().trim().min(1).max(255),
   movie_id: z.coerce.number().int().positive().optional(),
   media_type: z.enum(["movie", "tv"]).optional().default("movie"),
-  video_url: z.string().url().max(500),
+  video_url: safeHttpUrlSchema,
   duration_sec: z.coerce.number().int().positive().optional(),
-  cover_url: z.string().max(500).optional(),
+  cover_url: safeCoverUrlSchema.optional(),
   is_public: z.boolean().optional().default(true),
 })
 
@@ -146,8 +156,8 @@ export const crearClipSchema = z.object({
   title: z.string().trim().min(1).max(255),
   movie_id: z.coerce.number().int().positive().optional(),
   media_type: z.enum(["movie", "tv"]).optional().default("movie"),
-  clip_url: z.string().url().max(500),
-  cover_url: z.string().max(500).optional(),
+  clip_url: safeHttpUrlSchema,
+  cover_url: safeCoverUrlSchema.optional(),
   is_public: z.boolean().optional().default(true),
 })
 

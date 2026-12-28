@@ -57,7 +57,17 @@ export const consultarTMDB = async <T = unknown>(
     normalizedParams.set(key, nextValue)
   }
 
-  const url = `https://api.themoviedb.org/3/${endpoint}?${normalizedParams.toString()}`
+  if (
+    !endpoint ||
+    endpoint.includes("..") ||
+    endpoint.includes("?") ||
+    endpoint.includes("#") ||
+    /^https?:\/\//i.test(endpoint)
+  ) {
+    throw new Error(`Endpoint TMDB inválido: ${endpoint}`)
+  }
+
+  const url = `https://api.themoviedb.org/3/${endpoint.replace(/^\/+/, "")}?${normalizedParams.toString()}`
 
   /** Configuración de la petición: Se utiliza Bearer Auth con la API Key del entorno */
   const opcionesRequest = {
@@ -66,6 +76,7 @@ export const consultarTMDB = async <T = unknown>(
       accept: "application/json",
       Authorization: `Bearer ${process.env.API_KEY_TMDB}`,
     },
+    signal: AbortSignal.timeout(8000),
   }
 
   const ejecutarFetch = async () => {
@@ -79,7 +90,7 @@ export const consultarTMDB = async <T = unknown>(
         )
       }
 
-      const error: any = new Error(
+      const error: Error & { status?: number } = new Error(
         `Error en bridge de TMDB [Estado: ${respuesta.status}] - Endpoint: ${endpoint}`
       )
       error.status = respuesta.status

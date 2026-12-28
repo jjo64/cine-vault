@@ -7,26 +7,52 @@
  */
 
 import rateLimit from "express-rate-limit"
-import { RateLimiterRedis } from "rate-limiter-flexible"
-import { redis } from "../config/redis.js"
+import {
+  RateLimiterMemory,
+  RateLimiterRedis,
+} from "rate-limiter-flexible"
+import type { Request } from "express"
+import { handleRedisError, redis } from "../lib/redis.js"
 import { checkIPSpike } from "../services/security.services.js"
 import { TooManyRequestsError } from "../errors/AppErrors.js"
 
 const isProduction = process.env.NODE_ENV === "production"
 
 /**
- * 1. LIMITADOR GLOBAL
- * Aplica una restricción generosa a todos los endpoints para prevenir
- * el consumo excesivo de recursos por bots o rastreadores agresivos.
+ * Resuelve la IP real del cliente priorizando la cabecera CF-Connecting-IP
+ * únicamente si la petición pasó la validación de Cloudflare (o en fallback req.ip).
+ */
+export const getClientIp = (req: Request): string => {
+  const cfSecret = process.env.CF_PROXY_SECRET
+  const cfIp = req.headers["cf-connecting-ip"]
+  if (
+    (!cfSecret || req.headers["x-cf-secret"] === cfSecret) &&
+    typeof cfIp === "string" &&
+    cfIp.trim()
+  ) {
+    return cfIp.trim()
+  }
+  return req.ip || req.socket?.remoteAddress || "unknown"
+}
+
+const isRateLimiterRejection = (err: unknown): boolean =>
+  Boolean(err && typeof err === "object" && "msBeforeNext" in err)
+
+/**
+ * 1. LIMITADOR GLOBAL (Escrituras y Lecturas separadas)
+ * Aplica restricción tanto a mutaciones como a GET para frenar scrapers y bots.
  */
 export const limitadorGlobal = rateLimit({
   windowMs: 15 * 60 * 1000, // Ventana de observación: 15 minutos
-  max: 200, // Umbral máximo de peticiones por IP
+  max: (req) =>
+    ["GET", "HEAD", "OPTIONS"].includes(req.method) ? 600 : 200,
   standardHeaders: true, // Expone cabeceras informativas RateLimit-*
   legacyHeaders: false,
-  // Bypass en desarrollo para facilitar el testing
+  keyGenerator: (req) => getClientIp(req),
   skip: (req) =>
-    !isProduction || ["GET", "HEAD", "OPTIONS"].includes(req.method),
+    !isProduction ||
+    req.path === "/api/health" ||
+    req.path === "/api/payments/webhook",
   message: {
     error: {
       code: "RATE_LIMIT",
@@ -39,14 +65,21 @@ export const limitadorGlobal = rateLimit({
 /**
  * 2. LIMITADOR ESTRICTO (Autenticación)
  * Diseñado específicamente para proteger rutas críticas (Login, 2FA, Registro)
- * contra ataques de fuerza bruta y diccionarios.
+ * contra ataques de fuerza bruta y diccionarios, con insuranceLimiter en memoria.
  */
+const authMemoryFallback = new RateLimiterMemory({
+  points: 5,
+  duration: 15 * 60,
+  blockDuration: 15 * 60,
+})
+
 const limiterRedis = new RateLimiterRedis({
   storeClient: redis,
   keyPrefix: "rl:auth", // Espacio de nombres en Redis
   points: 5, // Límite de 5 intentos fallidos
   duration: 15 * 60, // Reinicio de contador tras 15 minutos
   blockDuration: 15 * 60, // Duración del bloqueo tras exceder el límite
+  insuranceLimiter: authMemoryFallback,
 })
 
 /**
@@ -59,19 +92,34 @@ export const limitadorAuth = async (
 ) => {
   if (!isProduction) return next()
 
+  const key = `${getClientIp(req)}:${req.path}`
   try {
-    // Clave compuesta por IP y ruta para granularidad máxima
-    const key = `${req.ip}:${req.path}`
     await limiterRedis.consume(key)
     next()
-  } catch {
-    res.status(429).json({
-      error: {
-        code: "BRUTE_FORCE_BLOCKED",
-        message:
-          "Se han detectado demasiados intentos de acceso fallidos. Su IP ha sido bloqueada temporalmente.",
-      },
-    })
+  } catch (err) {
+    if (isRateLimiterRejection(err)) {
+      return res.status(429).json({
+        error: {
+          code: "BRUTE_FORCE_BLOCKED",
+          message:
+            "Se han detectado demasiados intentos de acceso fallidos. Su IP ha sido bloqueada temporalmente.",
+        },
+      })
+    }
+
+    handleRedisError("limitadorAuth", err)
+    try {
+      await authMemoryFallback.consume(key)
+      next()
+    } catch {
+      return res.status(429).json({
+        error: {
+          code: "BRUTE_FORCE_BLOCKED",
+          message:
+            "Se han detectado demasiados intentos de acceso fallidos. Su IP ha sido bloqueada temporalmente.",
+        },
+      })
+    }
   }
 }
 
@@ -79,12 +127,19 @@ export const limitadorAuth = async (
  * 3. LIMITADOR DE ENVÍO DE CORREOS
  * Previene el abuso de los servicios de notificaciones (Spam de verificación de email).
  */
+const emailMemoryFallback = new RateLimiterMemory({
+  points: 3,
+  duration: 60 * 60,
+  blockDuration: 60 * 60,
+})
+
 const limiterEmail = new RateLimiterRedis({
   storeClient: redis,
   keyPrefix: "rl:email",
   points: 3, // Máximo 3 emails por hora
   duration: 60 * 60,
   blockDuration: 60 * 60,
+  insuranceLimiter: emailMemoryFallback,
 })
 
 export const limitadorEmail = async (
@@ -94,17 +149,34 @@ export const limitadorEmail = async (
 ) => {
   if (!isProduction) return next()
 
+  const ip = getClientIp(req)
   try {
-    await limiterEmail.consume(req.ip!)
+    await limiterEmail.consume(ip)
     next()
-  } catch {
-    res.status(429).json({
-      error: {
-        code: "EMAIL_LIMIT",
-        message:
-          "Límite de envío de correos alcanzado. Por favor, espere una hora.",
-      },
-    })
+  } catch (err) {
+    if (isRateLimiterRejection(err)) {
+      return res.status(429).json({
+        error: {
+          code: "EMAIL_LIMIT",
+          message:
+            "Límite de envío de correos alcanzado. Por favor, espere una hora.",
+        },
+      })
+    }
+
+    handleRedisError("limitadorEmail", err)
+    try {
+      await emailMemoryFallback.consume(ip)
+      next()
+    } catch {
+      return res.status(429).json({
+        error: {
+          code: "EMAIL_LIMIT",
+          message:
+            "Límite de envío de correos alcanzado. Por favor, espere una hora.",
+        },
+      })
+    }
   }
 }
 
@@ -120,7 +192,7 @@ export const limitarSpikesIP = async (
 ) => {
   try {
     // Si se detecta un pico sospechoso en la ventana de segundos actual
-    if (await checkIPSpike(req.ip!)) {
+    if (await checkIPSpike(getClientIp(req))) {
       throw new TooManyRequestsError(
         "Se detectó una actividad inusualmente rápida. Por favor, reduzca la velocidad."
       )
