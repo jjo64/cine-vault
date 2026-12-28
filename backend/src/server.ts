@@ -104,7 +104,7 @@ app.use((req, res, next) => {
     return next()
   }
 
-  const incomingSecret = req.headers["x-cf-secret"]
+  const incomingSecret = req.headers["x-origin-secret"]
   if (
     typeof incomingSecret !== "string" ||
     !timingSafeSecretMatch(incomingSecret, CF_PROXY_SECRET)

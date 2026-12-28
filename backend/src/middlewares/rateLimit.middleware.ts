@@ -26,7 +26,7 @@ export const getClientIp = (req: Request): string => {
   const cfSecret = process.env.CF_PROXY_SECRET
   const cfIp = req.headers["cf-connecting-ip"]
   if (
-    (!cfSecret || req.headers["x-cf-secret"] === cfSecret) &&
+    (!cfSecret || req.headers["x-origin-secret"] === cfSecret) &&
     typeof cfIp === "string" &&
     cfIp.trim()
   ) {
