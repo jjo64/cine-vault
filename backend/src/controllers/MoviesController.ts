@@ -47,7 +47,14 @@ export const getPopular = async (_req: Request, res: Response) => {
   res.json(data)
 }
 
-const SAFE_MOVIE_PARAM = /^[a-zA-Z0-9_-]{1,120}$/
+const SAFE_MOVIE_PARAM = /^[a-zA-Z0-9_-]{1,200}$/
+
+const extractLeadingMovieId = (idOrSlug: string): number => {
+  const match = idOrSlug.match(/^(\d+)(?:-|$)/)
+  if (!match) return NaN
+  const parsed = Number(match[1])
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : NaN
+}
 
 /**
  * Motor de búsqueda de películas.
@@ -83,7 +90,7 @@ export const getDetail = async (req: Request, res: Response) => {
   if (!SAFE_MOVIE_PARAM.test(idOrSlug)) {
     return res.status(400).json({ message: "Identificador de película inválido" })
   }
-  let movieId: number = /^\d+$/.test(idOrSlug) ? parseInt(idOrSlug, 10) : NaN
+  let movieId: number = extractLeadingMovieId(idOrSlug)
 
   // 1. Resolución de Slug a ID si es necesario
   if (isNaN(movieId)) {
@@ -115,7 +122,7 @@ export const getSimilar = async (req: Request, res: Response) => {
   if (!SAFE_MOVIE_PARAM.test(idOrSlug)) {
     return res.status(400).json({ message: "Identificador de película inválido" })
   }
-  let movieId: number = /^\d+$/.test(idOrSlug) ? parseInt(idOrSlug, 10) : NaN
+  let movieId: number = extractLeadingMovieId(idOrSlug)
 
   if (isNaN(movieId)) {
     const resolvedId = await getOSet(
