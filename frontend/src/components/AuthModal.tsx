@@ -9,6 +9,7 @@ import {
 } from "../services/authServices";
 import { notify } from "../lib/notify";
 import { conectarSocket } from "../context/SocketContext";
+import { API_URL } from "../lib/apiConfig";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -88,7 +89,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
 
     const endpoint =
       step === "login" ? "/api/auth/login" : "/api/auth/register";
-    const url = `${import.meta.env.VITE_API_URL}${endpoint}`;
+    const url = `${API_URL}${endpoint}`;
 
     try {
       const res = await fetch(url, {

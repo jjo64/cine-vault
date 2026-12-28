@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { notify } from "../lib/notify";
+import { API_URL } from "../lib/apiConfig";
 
 const C = {
   bg: "#080808",
@@ -49,7 +50,7 @@ export default function VerifyEmailPage() {
 
       try {
         const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/auth/verify-email/${encodeURIComponent(token)}`,
+          `${API_URL}/api/auth/verify-email/${encodeURIComponent(token)}`,
           {
             method: "POST",
             credentials: "include",

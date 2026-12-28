@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import { Link } from "react-router-dom";
 
 import { createSlug } from "../utils/stringUtils";
+import { API_URL } from "../lib/apiConfig";
 
 interface Movie {
   id: number;
@@ -37,7 +38,7 @@ const InfiniteSlider: React.FC = () => {
     const fetchPopular = async () => {
       try {
         const res = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/movies/popular`,
+          `${API_URL}/api/movies/popular`,
         );
         if (!res.ok) {
           setMovies([]);

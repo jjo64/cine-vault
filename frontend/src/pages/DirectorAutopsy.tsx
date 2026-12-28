@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { motion } from "motion/react";
+import { API_URL } from "../lib/apiConfig";
 import {
   ArrowLeft,
   Star,
@@ -280,9 +281,8 @@ export function DirectorAutopsy() {
       setError(null);
 
       try {
-        const apiUrl = import.meta.env.VITE_API_URL;
         const response = await fetch(
-          `${apiUrl}/api/directors/${encodeURIComponent(id)}/autopsy`,
+          `${API_URL}/api/directors/${encodeURIComponent(id)}/autopsy`,
         );
         if (!response.ok) throw new Error("No se pudo cargar la autopsia");
 

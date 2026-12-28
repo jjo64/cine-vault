@@ -4,7 +4,7 @@ import {
   getStoredAccessToken,
 } from "./authServices";
 
-const API_URL = import.meta.env.VITE_API_URL;
+import { API_URL } from "../lib/apiConfig";
 
 export type ProfileUser = {
   id: number;

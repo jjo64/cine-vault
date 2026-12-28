@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_URL } from "../lib/apiConfig";
 import { motion } from "motion/react";
 import {
   Search,
@@ -370,7 +371,7 @@ function Navbar() {
     const controller = new AbortController();
 
     fetch(
-      `${import.meta.env.VITE_API_URL}/api/search?q=${encodeURIComponent(debouncedQuery)}`,
+      `${API_URL}/api/search?q=${encodeURIComponent(debouncedQuery)}`,
       {
         signal: controller.signal,
       },
@@ -1031,7 +1032,7 @@ function MovieGridSection({
     const fetchMovies = async () => {
       try {
         const response = await fetch(
-          `${import.meta.env.VITE_API_URL}${endpoint}`,
+          `${API_URL}${endpoint}`,
         );
         if (!response.ok) {
           setMovies([]);

@@ -1,6 +1,6 @@
 import { authorizedJson } from "./authServices";
 
-const API_URL = import.meta.env.VITE_API_URL;
+import { API_URL } from "../lib/apiConfig";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 
 export type ArcoSummary = {

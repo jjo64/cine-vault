@@ -1,6 +1,6 @@
 import type { CrewTab } from "./types";
 
-export const API_URL = import.meta.env.VITE_API_URL;
+export { API_URL } from "../../lib/apiConfig";
 
 export const DEPARTMENT_LABELS: Record<string, string> = {
   Acting: "Actor",

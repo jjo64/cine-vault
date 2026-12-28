@@ -33,7 +33,7 @@ import type {
   RichWatchlistEntry,
 } from "../types";
 
-const API_URL = import.meta.env.VITE_API_URL;
+import { API_URL } from "../../../lib/apiConfig";
 
 const moviePoster = (path?: string | null, size: "w300" | "w500" = "w300") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : IMG.grain;

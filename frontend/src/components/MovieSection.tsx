@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
+import { API_URL } from "../lib/apiConfig";
 
 interface Movie {
   id: number;
@@ -22,7 +23,7 @@ const MovieSection: React.FC<MovieSectionProps> = ({ title, endpoint }) => {
   useEffect(() => {
     const fetchMovies = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}${endpoint}`);
+        const res = await fetch(`${API_URL}${endpoint}`);
         if (!res.ok) {
           setMovies([]);
           return;

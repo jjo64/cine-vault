@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { API_URL } from "../lib/apiConfig";
 
 // ─── PALETTE ─────────────────────────────────────────────────
 const C = {
@@ -379,8 +380,7 @@ export function Mentiras() {
       setError(null);
 
       try {
-        const apiUrl = import.meta.env.VITE_API_URL;
-        const response = await fetch(`${apiUrl}/api/mentiras/ranking`);
+        const response = await fetch(`${API_URL}/api/mentiras/ranking`);
         if (!response.ok) {
           throw new Error("Endpoint aun no disponible");
         }
