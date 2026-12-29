@@ -50,10 +50,14 @@
     position: sticky;
     top: var(--nav-height-mobile, 56px);
     z-index: 50;
-    padding: 0 10px;
+    padding: 0 24px 0 8px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent 100%);
   }
 
   .tabBtn {
-    padding: 14px 12px;
+    padding: 13px 10px;
+    font-size: 10px;
+    letter-spacing: 0.13em;
   }
 }

@@ -132,9 +132,58 @@ export function CinematicSignature({
     },
   ];
 
+  const isFieldEmpty = (index: number) => {
+    const field = fieldsConfig[index];
+    if (!field) return false;
+    const rawVal = value?.[field.key as keyof CinematicSignaturePayload];
+    const rawDet = value?.[field.detailKey as keyof CinematicSignaturePayload];
+    return !String(rawVal || "").trim() && !String(rawDet || "").trim();
+  };
+
+  // Pair consecutive empty fields in 2 columns on mobile only when they form pairs
+  const getPairedEmptyFlags = () => {
+    const flags = fieldsConfig.map(() => false);
+    if (isEditing) return flags;
+    let i = 0;
+    while (i < fieldsConfig.length) {
+      if (isFieldEmpty(i) && i + 1 < fieldsConfig.length && isFieldEmpty(i + 1)) {
+        flags[i] = true;
+        flags[i + 1] = true;
+        i += 2;
+      } else {
+        i += 1;
+      }
+    }
+    return flags;
+  };
+
+  const pairedEmptyFlags = getPairedEmptyFlags();
+
   return (
     <div className={styles.container}>
-      <div className={styles.mobileHeader}>Firma cinematográfica</div>
+      <div className={styles.mobileHeaderRow}>
+        <div className={styles.mobileHeader}>Firma cinematográfica</div>
+        {canEdit && !isEditing && (
+          <button
+            type="button"
+            onClick={handleEdit}
+            disabled={busy}
+            className={`${styles.btnSecondary} ${styles.mobileEditBtn}`}
+          >
+            <svg
+              width="9"
+              height="9"
+              viewBox="0 0 16 16"
+              fill="currentColor"
+              aria-hidden="true"
+              style={{ marginRight: 5 }}
+            >
+              <path d="M11.3 1.3l3.4 3.4-8.6 8.6H2.7v-3.4l8.6-8.6zm-8 10.7h2l7.9-7.9-2-2-7.9 7.9v2z" />
+            </svg>
+            Editar firma
+          </button>
+        )}
+      </div>
       <div className={styles.signatureBar}>
         <div className={styles.labelCol}>
           <div className={styles.labelText}>
@@ -145,8 +194,15 @@ export function CinematicSignature({
         </div>
 
         <div className={styles.fieldsRow}>
-          {fieldsConfig.map((field) => (
-            <div key={field.label} className={styles.field}>
+          {fieldsConfig.map((field, index) => (
+            <div
+              key={field.label}
+              className={`${styles.field} ${
+                !isEditing && pairedEmptyFlags[index]
+                  ? styles.fieldHalfMobile
+                  : styles.fieldFullMobile
+              }`}
+            >
               <div className={styles.fieldHeader}>
                 {field.icon}
                 <span className={styles.fieldLabel}>{field.label}</span>
@@ -192,7 +248,7 @@ export function CinematicSignature({
         </div>
 
         {canEdit && (
-          <div className={styles.actionCol}>
+          <div className={`${styles.actionCol} ${isEditing ? styles.actionColEditing : ""}`}>
             <div className={styles.actionBox}>
               {isEditing ? (
                 <>

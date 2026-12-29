@@ -429,16 +429,11 @@ function CuratedGallery({
   return (
     <div className={styles.curatedGalleryWrapper}>
       <div className={styles.curatedGalleryHeader}>
-        <div>
-          <div className={styles.curatedGalleryTitle}>
-            Galería curada{" "}
-            <em className={styles.curatedGalleryEm}>
-              — {films.length} películas que me definen
-            </em>
-          </div>
-          <div className={styles.curatedGallerySubtitle}>
-            No las últimas que vi. Las que elegiría si tuviera que mostrarme.
-          </div>
+        <div className={styles.curatedGalleryTitle}>
+          Galería curada{" "}
+          <em className={`${styles.curatedGalleryEm} ${styles.desktopInlineEm}`}>
+            — {films.length} películas que me definen
+          </em>
         </div>
         {canEdit && (
           <button
@@ -449,6 +444,14 @@ function CuratedGallery({
             Curar galería
           </button>
         )}
+        <div className={styles.curatedGallerySubBlock}>
+          <em className={`${styles.curatedGalleryEm} ${styles.mobileBlockEm}`}>
+            — {films.length} películas que me definen
+          </em>
+          <div className={styles.curatedGallerySubtitle}>
+            No las últimas que vi. Las que elegiría si tuviera que mostrarme.
+          </div>
+        </div>
       </div>
 
       {films.length === 0 && (

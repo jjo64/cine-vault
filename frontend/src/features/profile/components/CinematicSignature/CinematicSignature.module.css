@@ -5,6 +5,10 @@
   padding: 0 48px;
 }
 
+.mobileHeaderRow {
+  display: none;
+}
+
 .mobileHeader {
   display: none; /* Por defecto se oculta en desktop */
 }
@@ -211,7 +215,15 @@
 
 @media (max-width: 768px) {
   .container {
-    padding: 24px 14px;
+    padding: 20px 14px;
+  }
+
+  .mobileHeaderRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
   }
 
   .mobileHeader {
@@ -220,13 +232,20 @@
     font-size: 16px;
     font-style: italic;
     color: var(--color-accent);
-    margin-bottom: 16px;
+    margin-bottom: 0;
     letter-spacing: 0.05em;
+  }
+
+  .mobileEditBtn {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 6px 12px;
   }
 
   .signatureBar {
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
 
   .labelCol {
@@ -234,24 +253,41 @@
   }
 
   .fieldsRow {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border);
   }
 
   .field {
-    padding: 12px 0;
-    border-left: none !important;
-    border-right: none !important;
-    border-bottom: 1px solid var(--color-border);
+    padding: 12px 14px;
+    border: none !important;
+    background: var(--color-bg);
+    background-image: linear-gradient(
+      rgba(212, 175, 122, 0.03),
+      rgba(212, 175, 122, 0.03)
+    );
+    min-width: 0;
   }
 
-  .field:last-child {
-    border-bottom: none;
+  .fieldFullMobile {
+    grid-column: 1 / -1;
+  }
+
+  .fieldHalfMobile {
+    grid-column: span 1;
   }
 
   .actionCol {
+    display: none;
+  }
+
+  .actionColEditing {
+    display: flex;
     border-left: none;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--color-border);
+    padding: 4px 0 0;
+    border-top: none;
     justify-content: center;
   }
 
