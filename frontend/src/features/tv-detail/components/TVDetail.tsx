@@ -178,6 +178,7 @@ export function TVDetail() {
       <ReviewLogModal
         open={reviewLogOpen}
         movie={modalMovie}
+        mediaType="tv"
         membership={viewer?.membership}
         role={viewer?.role}
         text={reviewLogForm.text}
@@ -303,7 +304,6 @@ export function TVDetail() {
             background: C.surface,
             position: "relative",
             overflow: "hidden",
-            padding: "40px 0"
           }}
         >
           <div
@@ -339,17 +339,7 @@ export function TVDetail() {
         </motion.div>
       )}
 
-      <div
-        style={{
-          maxWidth: 1200,
-          margin: "0 auto",
-          padding: "72px 52px 0",
-          display: "grid",
-          gridTemplateColumns: "1fr 320px",
-          gap: 64,
-          alignItems: "flex-start",
-        }}
-      >
+      <div className="tv-detail-main-layout">
         <main>
           <Synopsis />
           {detail.season_details?.some(
@@ -388,9 +378,9 @@ export function TVDetail() {
       </div>
 
       <div
+        className="md-footer"
         style={{
           borderTop: `1px solid ${C.border}`,
-          padding: "20px 52px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",

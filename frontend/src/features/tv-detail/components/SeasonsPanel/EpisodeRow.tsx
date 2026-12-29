@@ -47,38 +47,15 @@ export default function EpisodeRow({
         transition: "background 0.2s",
       }}
     >
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "48px minmax(110px, 150px) 1fr auto",
-          gap: 16,
-          padding: "16px 0",
-          alignItems: "flex-start",
-        }}
-      >
+      <div className="tv-ep-row">
         <div
-          style={{
-            fontFamily: SERIF,
-            fontSize: 22,
-            color: hov ? C.accentDim : C.textMuted,
-            lineHeight: 1,
-            paddingTop: 2,
-            transition: "color 0.2s",
-          }}
+          className="tv-ep-num"
+          style={{ color: hov ? C.accentDim : C.textMuted }}
         >
           {numStr}
         </div>
 
-        <div
-          style={{
-            width: "100%",
-            aspectRatio: "16/9",
-            border: `1px solid ${C.border}`,
-            overflow: "hidden",
-            background: C.elevated,
-            flexShrink: 0,
-          }}
-        >
+        <div className="tv-ep-still">
           {stillSrc ? (
             <img
               src={stillSrc}
@@ -113,7 +90,7 @@ export default function EpisodeRow({
           )}
         </div>
 
-        <div>
+        <div className="tv-ep-info">
           <div
             style={{
               fontFamily: SERIF,
@@ -121,6 +98,7 @@ export default function EpisodeRow({
               color: watched ? C.textSoft : C.text,
               lineHeight: 1.3,
               marginBottom: 4,
+              overflowWrap: "anywhere",
             }}
           >
             {ep.name}
@@ -128,7 +106,8 @@ export default function EpisodeRow({
           <div
             style={{
               display: "flex",
-              gap: 14,
+              gap: 12,
+              rowGap: 4,
               alignItems: "center",
               flexWrap: "wrap",
             }}
@@ -162,23 +141,15 @@ export default function EpisodeRow({
               </span>
             )}
           </div>
-          {ep.overview && (
-            <div
-              style={{
-                marginTop: 8,
-                fontFamily: SERIF,
-                fontStyle: "italic",
-                fontSize: 13,
-                color: C.textMuted,
-                lineHeight: 1.6,
-                maxWidth: 520,
-              }}
-            >
-              {ep.overview.slice(0, 180)}
-              {ep.overview.length > 180 ? "…" : ""}
-            </div>
-          )}
         </div>
+
+        {ep.overview && (
+          <div className="tv-ep-overview">
+            {ep.overview.slice(0, 180)}
+            {ep.overview.length > 180 ? "…" : ""}
+          </div>
+        )}
+
         <button
           onClick={onToggle}
           disabled={!canToggle}
@@ -187,6 +158,7 @@ export default function EpisodeRow({
               ? "Marcar episodio como visto"
               : "Inicia sesión para marcar episodios como vistos"
           }
+          className="tv-ep-toggle"
           style={{
             width: 32,
             height: 32,

@@ -221,12 +221,19 @@
 }
 
 .tv-detail-main-layout {
-  margin: 10 auto;
-  padding: 40px 52px 0;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 64px 52px 0;
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: 64px;
   align-items: flex-start;
+}
+
+.tv-detail-main-layout > main,
+.tv-detail-main-layout > aside {
+  min-width: 0;
+  width: 100%;
 }
 
 .tv-episode-grid {
@@ -757,13 +764,13 @@
 
 @media (max-width: 768px) {
   .tv-detail-quote {
-    padding: 34px 16px;
-    min-height: 200px;
-    margin-top: -10vh;
+    padding: 32px 16px;
+    min-height: 0;
+    margin-top: 0;
   }
 
   .tv-detail-main-layout {
-    padding: 24px 14px 0;
+    padding: 24px 16px 0;
     gap: 28px;
   }
 
@@ -843,5 +850,145 @@
 
   .tv-season-toggle {
     margin-top: 8px;
+  }
+}
+
+/* SeasonsPanel Header & EpisodeRow responsive */
+.tv-season-header {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-areas:
+    "poster title"
+    "poster overview"
+    "poster progress";
+  column-gap: 28px;
+  row-gap: 10px;
+  margin-bottom: 32px;
+  align-items: start;
+}
+
+.tv-season-header-poster {
+  grid-area: poster;
+  aspect-ratio: 2 / 3;
+  border-radius: 1px;
+  overflow: hidden;
+  border: 1px solid #252525;
+}
+
+.tv-season-header-title {
+  grid-area: title;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tv-season-header-overview {
+  grid-area: overview;
+  font-family: "Cormorant Garamond", serif;
+  font-style: italic;
+  font-size: 14px;
+  color: #a1a1a1;
+  line-height: 1.7;
+  max-width: 520px;
+}
+
+.tv-season-header-progress {
+  grid-area: progress;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.tv-ep-row {
+  display: grid;
+  grid-template-columns: 48px minmax(110px, 150px) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "num still info toggle"
+    "num still overview toggle";
+  column-gap: 16px;
+  row-gap: 8px;
+  padding: 16px 0;
+  align-items: start;
+}
+
+.tv-ep-num {
+  grid-area: num;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 22px;
+  line-height: 1;
+  padding-top: 2px;
+  transition: color 0.2s;
+}
+
+.tv-ep-still {
+  grid-area: still;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #252525;
+  overflow: hidden;
+  background: #1a1a1a;
+}
+
+.tv-ep-info {
+  grid-area: info;
+  min-width: 0;
+}
+
+.tv-ep-overview {
+  grid-area: overview;
+  font-family: "Cormorant Garamond", serif;
+  font-style: italic;
+  font-size: 13px;
+  color: #b0b0b0;
+  line-height: 1.6;
+  max-width: 520px;
+}
+
+.tv-ep-toggle {
+  grid-area: toggle;
+}
+
+@media (max-width: 768px) {
+  .tv-season-header {
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-areas:
+      "poster title"
+      "poster progress"
+      "overview overview";
+    column-gap: 16px;
+    row-gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .tv-season-header-overview {
+    max-width: 100%;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .tv-ep-row {
+    grid-template-columns: 112px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "num num toggle"
+      "still info info"
+      "overview overview overview";
+    column-gap: 12px;
+    row-gap: 10px;
+    padding: 16px 0;
+  }
+
+  .tv-ep-num {
+    font-size: 20px;
+    align-self: center;
+    padding-top: 0;
+  }
+
+  .tv-ep-overview {
+    max-width: 100%;
+    font-size: 14px;
+    line-height: 1.55;
   }
 }

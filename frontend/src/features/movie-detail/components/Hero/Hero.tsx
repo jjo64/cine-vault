@@ -299,6 +299,7 @@ export function Hero({
           }}
         >
           <span
+            className="md-genre-badge"
             style={{
               fontSize: 10,
               letterSpacing: "0.22em",
@@ -311,8 +312,9 @@ export function Hero({
           >
             {genresText}
           </span>
-          <span style={{ color: "#D0D0D0", fontSize: 12 }}>·</span>
+          <span className="md-meta-dot" style={{ color: "#D0D0D0", fontSize: 12 }}>·</span>
           <span
+            className="md-meta-info"
             style={{
               fontSize: 11,
               color: "#D8D8D8",
@@ -418,7 +420,6 @@ export function Hero({
             onClick={onToggleVault}
             className="md-action-btn"
             style={{
-              padding: "0 24px",
               background: inVault ? "#9A7A48" : "#D4AF7A",
               color: "#080808",
             }}
@@ -430,7 +431,6 @@ export function Hero({
             onClick={onWriteReview}
             className="md-action-btn"
             style={{
-              padding: "0 24px",
               background: "transparent",
               color: "#D0D0D0",
               border: "1px solid #3A3A3A",

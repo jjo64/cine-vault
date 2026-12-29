@@ -22,23 +22,15 @@ export default function SeasonHeader({
   watched,
   pct,
 }: SeasonHeaderProps) {
+  const totalEpisodes = season.episodes?.length || season.episode_count || 0;
+  const computedPct =
+    totalEpisodes > 0
+      ? Math.min(100, Math.round((watched / totalEpisodes) * 100))
+      : pct;
+
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "120px 1fr",
-        gap: 28,
-        marginBottom: 32,
-      }}
-    >
-      <div
-        style={{
-          aspectRatio: "2/3",
-          borderRadius: 1,
-          overflow: "hidden",
-          border: `1px solid ${C.border}`,
-        }}
-      >
+    <div className="tv-season-header">
+      <div className="tv-season-header-poster">
         <Img
           src={tmdbImg(season.poster_path, TMDB_POSTER)}
           alt={season.name}
@@ -50,77 +42,47 @@ export default function SeasonHeader({
           }}
         />
       </div>
-      <div>
+
+      <div className="tv-season-header-title">
+        <span style={{ fontFamily: SERIF, fontSize: 22, color: C.text }}>
+          {season.name}
+        </span>
+        {season.air_date && (
+          <span style={{ fontSize: 10, color: C.textSoft, fontFamily: SANS }}>
+            {formatYear(season.air_date)}
+          </span>
+        )}
+      </div>
+
+      {season.overview && (
+        <div className="tv-season-header-overview">{season.overview}</div>
+      )}
+
+      <div className="tv-season-header-progress">
         <div
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 10,
-            flexWrap: "wrap",
+            flex: 1,
+            minWidth: 96,
+            maxWidth: 200,
+            height: 3,
+            background: C.border,
+            borderRadius: 2,
+            overflow: "hidden",
           }}
         >
-          <span style={{ fontFamily: SERIF, fontSize: 22, color: C.text }}>
-            {season.name}
-          </span>
-          {season.air_date && (
-            <span style={{ fontSize: 10, color: C.textSoft, fontFamily: SANS }}>
-              {formatYear(season.air_date)}
-            </span>
-          )}
-        </div>
-        {season.overview && (
           <div
             style={{
-              fontFamily: SERIF,
-              fontStyle: "italic",
-              fontSize: 14,
-              color: C.textSoft,
-              lineHeight: 1.7,
-              marginBottom: 16,
-              maxWidth: 480,
+              height: "100%",
+              width: `${computedPct}%`,
+              background: C.accent,
+              borderRadius: 2,
+              transition: "width 0.35s ease",
             }}
-          >
-            {season.overview}
-          </div>
-        )}
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          {(() => {
-            const totalEpisodes =
-              season.episodes?.length || season.episode_count || 0;
-            const computedPct =
-              totalEpisodes > 0
-                ? Math.min(100, Math.round((watched / totalEpisodes) * 100))
-                : pct;
-            return (
-              <>
-                <div
-                  style={{
-                    flex: 1,
-                    maxWidth: 200,
-                    height: 3,
-                    background: C.border,
-                    borderRadius: 2,
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      height: "100%",
-                      width: `${computedPct}%`,
-                      background: C.accent,
-                      borderRadius: 2,
-                      transition: "width 0.35s ease",
-                    }}
-                  />
-                </div>
-                <span style={{ fontSize: 11, color: C.textSoft, fontFamily: SANS }}>
-                  {watched}/{totalEpisodes} vistos ({computedPct}%)
-                </span>
-              </>
-            );
-          })()}
+          />
         </div>
+        <span style={{ fontSize: 11, color: C.textSoft, fontFamily: SANS }}>
+          {watched}/{totalEpisodes} vistos ({computedPct}%)
+        </span>
       </div>
     </div>
   );

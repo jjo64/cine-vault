@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { C, SANS } from "../../constants";
+import styles from "../HomeLogged.module.css";
 
 interface SectionLabelProps {
   children: React.ReactNode;
@@ -15,25 +16,8 @@ export const SectionLabel: React.FC<SectionLabelProps> = ({
   linkHref,
 }) => {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 14,
-        marginBottom: 20,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 10,
-          letterSpacing: "0.28em",
-          textTransform: "uppercase",
-          color: C.accent,
-          fontFamily: SANS,
-        }}
-      >
-        {children}
-      </div>
+    <div className={styles.sectionLabelRow}>
+      <div className={styles.sectionLabelTitle}>{children}</div>
       <div
         style={{
           flex: 1,

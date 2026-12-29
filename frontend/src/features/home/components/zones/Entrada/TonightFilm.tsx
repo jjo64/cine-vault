@@ -6,6 +6,7 @@ import { C, SERIF, SANS } from "../../../constants";
 import { movieHref } from "../../../utils";
 import { SectionLabel } from "../../shared/SectionLabel";
 import { Img } from "../../../../../components/shared/Img";
+import styles from "../../HomeLogged.module.css";
 
 interface TonightFilmProps {
   tonightFilm: any | null;
@@ -53,15 +54,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
       <SectionLabel link="Ver catalogo" linkHref="/search">
         Esta noche para vos
       </SectionLabel>
-      <div
-        style={{
-          position: "relative",
-          overflow: "hidden",
-          background: C.surface,
-          border: `1px solid ${C.border}`,
-          borderLeft: `3px solid ${C.accent}`,
-        }}
-      >
+      <div className={styles.tonightCard}>
         <div style={{ position: "absolute", inset: 0 }}>
           <Img
             src={tonightFilm.backdropUrl}
@@ -74,14 +67,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
               filter: "saturate(0.28) brightness(0.33)",
             }}
           />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background:
-                "linear-gradient(to right, rgba(8,8,8,0.96) 34%, rgba(8,8,8,0.76) 63%, rgba(8,8,8,0.45) 86%, rgba(8,8,8,0.24) 100%)",
-            }}
-          />
+          <div className={styles.tonightOverlay} />
           <div
             style={{
               position: "absolute",
@@ -91,28 +77,8 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
             }}
           />
         </div>
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: 340,
-            height: "100%",
-            background: `linear-gradient(90deg, rgba(212,175,122,0.16), rgba(212,175,122,0.02), transparent)`,
-            pointerEvents: "none",
-          }}
-        />
-        <div
-          style={{
-            position: "relative",
-            zIndex: 1,
-            display: "grid",
-            gridTemplateColumns: "135px 1fr 60px",
-            gap: 40,
-            padding: "36px 36px",
-            alignItems: "start",
-          }}
-        >
+        <div className={styles.tonightSideGlow} />
+        <div className={styles.tonightInner}>
           <Link
             to={movieHref(
               tonightFilm.movieId,
@@ -120,16 +86,9 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
               tonightFilm.title,
               tonightFilm.mediaType,
             )}
-            style={{ textDecoration: "none" }}
+            className={styles.tonightPosterLink}
           >
-            <div
-              style={{
-                aspectRatio: "2/3",
-                borderRadius: 1,
-                overflow: "hidden",
-                border: `1.5px solid ${C.border}`,
-              }}
-            >
+            <div className={styles.tonightPoster}>
               <Img
                 src={tonightFilm.posterUrl}
                 alt={tonightFilm.title}
@@ -142,7 +101,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
               />
             </div>
           </Link>
-          <div style={{ maxWidth: 620, paddingTop: 10 }}>
+          <div className={styles.tonightBody}>
             <div
               style={{
                 fontFamily: SANS,
@@ -174,6 +133,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
                   color: C.text,
                   marginBottom: 4,
                   letterSpacing: "-0.01em",
+                  overflowWrap: "anywhere",
                 }}
               >
                 {tonightFilm.title}
@@ -203,25 +163,10 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
             >
               {tonightFilm.year || "N/D"} · {tonightFilm.duration}
             </div>
-            <p
-              style={{
-                fontFamily: SERIF,
-                fontStyle: "italic",
-                fontSize: 16,
-                lineHeight: 1.65,
-                color: "rgba(226,226,226,0.65)",
-                margin: "0 0 18px",
-                maxWidth: 520,
-                minHeight: 78,
-                display: "-webkit-box",
-                WebkitLineClamp: 3,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }}
-            >
+            <p className={styles.tonightSynopsis}>
               {tonightFilm.synopsis}
             </p>
-            <div style={{ display: "flex", gap: 6, marginBottom: 18 }}>
+            <div className={styles.tonightGenres}>
               {tonightFilm.genres.map((g: string) => (
                 <span
                   key={g}
@@ -240,30 +185,14 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
                 </span>
               ))}
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 20,
-                flexWrap: "wrap",
-              }}
-            >
+            <div className={styles.tonightActions}>
               <button
                 onClick={() => setWatchedTonight((v) => !v)}
                 aria-pressed={watchedTonight}
+                className={styles.tonightActionBtn}
                 style={{
-                  padding: "12px 28px",
                   background: watchedTonight ? C.accentDim : C.accent,
                   color: C.bg,
-                  border: "none",
-                  fontFamily: SANS,
-                  fontSize: 10,
-                  letterSpacing: "0.18em",
-                  textTransform: "uppercase",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 7,
                 }}
               >
                 {watchedTonight ? (
@@ -274,16 +203,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
                   "Marcar como vista"
                 )}
               </button>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  color: C.accent,
-                  fontFamily: SANS,
-                  fontSize: 11,
-                }}
-              >
+              <div className={styles.tonightPoints}>
                 <Trophy size={12} fill={C.accent} color={C.accent} /> +
                 {tonightFilm.points} pts esta noche
               </div>
@@ -296,13 +216,8 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
               tonightFilm.title,
               tonightFilm.mediaType,
             )}
-            style={{
-              textDecoration: "none",
-              flexShrink: 0,
-              alignSelf: "center",
-              display: "flex",
-              justifyContent: "flex-end",
-            }}
+            className={styles.tonightArrowLink}
+            aria-label={`Ver detalle de ${tonightFilm.title}`}
           >
             <div
               style={{
@@ -313,6 +228,7 @@ export const TonightFilm: React.FC<TonightFilmProps> = ({
                 alignItems: "center",
                 justifyContent: "center",
                 color: C.textSoft,
+                background: "rgba(8,8,8,0.55)",
               }}
             >
               <ArrowRight size={12} />

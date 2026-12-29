@@ -865,90 +865,137 @@
 
 @media (max-width: 768px) {
   .md-hero {
-    min-height: 78vh !important;
+    min-height: auto !important;
+    padding-bottom: 36px !important;
+    align-items: flex-start !important;
   }
 
-  /* 1. ALINEACIÓN DE TEXTOS (Título y Subtítulo) */
+  .md-hero-scroll-prompt {
+    display: none !important;
+  }
+
+  /* 1. ALINEACIÓN DE TEXTOS (Metadata, Título y Subtítulo) */
   .md-hero-content {
-    margin-top: 40px;
-    padding: 80px 16px 20px !important;
-    /*max-content: 100% !important;*/
+    margin-top: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 76px 16px 8px !important;
     display: flex !important;
     flex-direction: column !important;
   }
 
-  .md-hero-title {
-    font-size: clamp(36px, 10vw, 52px) !important;
-    line-height: 1 !important;
-    margin: 0 !important;
-    text-align: left !important;
+  .md-meta-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    margin-bottom: 18px !important;
   }
 
-  /* Contenedor para Título + Póster arriba (Rejilla Mágica) */
+  .md-meta-dot {
+    display: none !important;
+  }
+
+  .md-hero-title {
+    font-size: clamp(34px, 9.5vw, 48px) !important;
+    line-height: 1.02 !important;
+    margin: 0 !important;
+    text-align: left !important;
+    overflow-wrap: anywhere;
+  }
+
+  /* Contenedor para Título + Póster arriba */
   .md-title-block {
     display: grid !important;
-    grid-template-columns: 1fr 140px !important; /* Texto izquierda, Póster derecha */
+    grid-template-columns: minmax(0, 1fr) 114px !important;
     gap: 16px !important;
     max-width: 100% !important;
-    align-items: start !important;
-    margin-bottom: 24px !important;
+    align-items: center !important;
+    margin-bottom: 22px !important;
   }
 
   .md-title-text-group {
     display: flex !important;
     flex-direction: column !important;
-    align-items: flex-start !important; /* Alinea todo al borde izquierdo */
+    align-items: flex-start !important;
     text-align: left !important;
     width: 100% !important;
+    min-width: 0;
   }
 
   .md-hero-subtitle {
-    font-size: clamp(24px, 8vw, 32px) !important;
-    white-space: normal !important; /* Permite que el texto rompa línea */
+    font-size: clamp(19px, 5.5vw, 26px) !important;
+    white-space: normal !important;
     width: 100% !important;
     text-align: left !important;
-    margin: 4px 0 0 0 !important;
-    opacity: 0.6;
+    margin: 6px 0 0 0 !important;
+    opacity: 0.65;
     display: block !important;
   }
 
-  /* 2. PÓSTER EN MOBILE */
+  .md-hero-director {
+    font-size: 16px !important;
+    line-height: 1.35 !important;
+    margin-top: 10px !important;
+    white-space: normal !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
 
+  /* 2. PÓSTER EN MOBILE */
   .md-hero-poster.md-only-mobile {
-    display: block !important; /* APARECE SOLO EN MOBILE */
+    display: block !important;
     position: relative !important;
     right: auto !important;
     top: 0 !important;
     width: 100% !important;
-    filter: brightness(0.7) grayscale(0.2);
-    border: 1px solid rgba(255, 255, 255, 0.1); /* Un borde sutil para que resalte en la oscuridad */
+    margin-top: 0 !important;
+    filter: brightness(0.92) saturate(0.85);
+    border: 1px solid rgba(212, 175, 122, 0.22);
+    border-radius: 6px;
+    overflow: hidden;
   }
 
   .md-hero-poster {
-    position: relative !important; /* En móvil deja de ser absoluto */
+    position: relative !important;
     right: auto !important;
     bottom: auto !important;
-    width: 100% !important; /* Toma los 100px de su columna */
+    width: 100% !important;
     top: 0 !important;
-    margin-top: 10px;
+    margin-top: 0;
   }
 
   /* 3. RATINGS Y SCORE */
-
   .md-hero-ratings {
     flex-direction: row !important;
     align-items: center !important;
-    gap: 20px !important;
+    justify-content: space-between !important;
+    gap: 14px !important;
     height: auto !important;
-    margin-bottom: 30px !important;
+    margin-bottom: 22px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .md-star-rating-container {
+    gap: 6px !important;
+  }
+
+  .md-star-label {
+    margin-left: 0 !important;
+    font-size: 13px !important;
   }
 
   .md-hero-score {
-    padding-left: 20px !important;
-    border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+    padding-left: 16px !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.12) !important;
     margin-top: 0 !important;
     display: flex !important;
-    align-items: baseline !important;
+    align-items: center !important;
+    gap: 10px !important;
+  }
+
+  .md-score-number-group,
+  .md-score-info-stack {
+    transform: none !important;
   }
 
   /* 4. BOTONES DE ACCIÓN (Vault y Review) */
@@ -958,13 +1005,18 @@
     width: 100% !important;
     gap: 10px !important;
     padding: 0 !important;
+    margin-top: 0 !important;
   }
 
   .md-action-btn {
     width: 100% !important;
     height: 44px !important;
+    padding: 0 12px !important;
     font-size: 10px !important;
+    letter-spacing: 0.14em !important;
+    white-space: nowrap !important;
     margin: 0 !important;
+    gap: 6px !important;
   }
 
   /* 5. ICONOS (Watchlist, Like, Menú) - TAMAÑO IGUALADO */
@@ -1005,28 +1057,25 @@
 /*Moviles muy pequeños*/
 
 @media (max-width: 410px) {
-  /* 1. AJUSTE DEL CONTENEDOR PRINCIPAL */
-
   .md-hero-content {
-    padding: 60px 12px 20px !important; /* Menos padding lateral para ganar espacio */
+    padding: 70px 14px 8px !important;
   }
 
-  /* 2. REJILLA SUPERIOR (Título + Póster) */
   .md-title-block {
     display: grid !important;
-    grid-template-columns: 1fr 110px !important; /* Reducimos el póster de 100px a 110px (ajustado) */
+    grid-template-columns: minmax(0, 1fr) 98px !important;
     gap: 12px !important;
-    margin-bottom: 20px !important;
+    margin-bottom: 18px !important;
   }
 
   .md-hero-title {
-    font-size: 32px !important; /* Tamaño más seguro para evitar saltos de línea bruscos */
-    line-height: 1.1 !important;
+    font-size: 30px !important;
+    line-height: 1.05 !important;
   }
 
   .md-hero-subtitle {
-    font-size: 20px !important; /* Subtítulo más compacto */
-    margin-top: 2px !important;
+    font-size: 18px !important;
+    margin-top: 4px !important;
   }
 
   .md-hero-director {
@@ -1034,22 +1083,18 @@
     margin-top: 8px !important;
   }
 
-  /* 3. PÓSTER */
-
   .md-hero-poster {
-    display: none;
     overflow: hidden;
   }
 
   .md-hero-poster.md-only-mobile {
     width: 100% !important;
-    margin-top: 5px !important;
+    margin-top: 0 !important;
   }
 
-  /* 4. RATINGS Y SCORE (Más compactos) */
   .md-hero-ratings {
-    gap: 12px !important;
-    margin-bottom: 24px !important;
+    gap: 10px !important;
+    margin-bottom: 18px !important;
   }
 
   .md-hero-score {
@@ -1057,31 +1102,29 @@
   }
 
   .md-score-number-group span:first-child {
-    font-size: 34px !important; /* Bajamos el número de 44 a 34 */
+    font-size: 34px !important;
   }
 
-  /* 5. BOTONES DE ACCIÓN (Vault y Review) */
   .md-actions-row {
     gap: 8px !important;
   }
 
   .md-action-btn {
-    height: 40px !important; /* Ligeramente más bajos */
-    font-size: 9px !important; /* Letra un punto más pequeña */
+    height: 42px !important;
+    padding: 0 10px !important;
+    font-size: 9.5px !important;
     letter-spacing: 0.1em !important;
   }
 
-  /* 6. ICONOS (Watchlist, Like, Menú) */
   .md-action-icons-row {
-    gap: 8px !important; /* Menos espacio entre iconos para que no desborden */
+    gap: 8px !important;
   }
 
   .md-action-icon-btn,
   .md-menu-wrapper {
-    height: 40px !important;
+    height: 42px !important;
   }
 
-  /* 7. LISTAS HORIZONTALES */
   .md-cast-list,
   .md-similar-list {
     gap: 10px !important;
@@ -1111,9 +1154,9 @@
 
 @media (max-width: 768px) {
   .md-quote {
-    padding: 34px 16px;
-    min-height: 200px;
-    margin-top: -10vh;
+    padding: 32px 16px;
+    min-height: 0;
+    margin-top: 0;
   }
 }
 
@@ -1183,7 +1226,8 @@
 
 .md-action-btn {
   min-height: var(--touch-target);
-  padding: 0 12px;
+  padding: 0 24px;
+  white-space: nowrap;
 }
 
 .md-cast-list {
