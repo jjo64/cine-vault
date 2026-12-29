@@ -48,6 +48,7 @@ import rutasReports from "./routes/reports.routes.js"
 import rutasPersons from "./routes/persons.routes.js"
 import rutasSubscriptions from "./routes/subscriptions.routes.js"
 import rutasStats from "./routes/stats.routes.js"
+import rutasTVTracking from "./routes/tvTracking.routes.js"
 
 // --- Middlewares de Soporte ---
 import { manejadorErrores } from "./middlewares/error.middlewares.js"
@@ -316,6 +317,7 @@ app.use("/api/feed", rutasFeed)
 app.use("/api/recommendations", rutasRecommendations)
 app.use("/api/reports", rutasReports)
 app.use("/api/persons", rutasPersons)
+app.use("/api/tv", rutasTVTracking)
 
 /**
  * 7. Servido de Archivos Estáticos y SPA Catch-all

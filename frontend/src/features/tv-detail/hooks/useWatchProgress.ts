@@ -1,16 +1,20 @@
 import { useMemo } from "react";
+import type { TVDetailApi } from "../../../services/tvDetailServices";
+import { makeEpisodeStorageKey } from "../../../services/tvTrackingServices";
 
-// Genera la key canónica de un episodio
 export function episodeKey(seasonNum: number, episodeNum: number): string {
-  return `s${seasonNum}e${episodeNum}`;
+  return makeEpisodeStorageKey(seasonNum, episodeNum);
 }
 
-// Calcula cuántos episodios de una temporada están vistos y el porcentaje
+type SeasonEpisode = NonNullable<
+  NonNullable<TVDetailApi["season_details"]>[number]["episodes"]
+>[number];
+
 export function useSeasonProgress(
   watchedIds: Set<string>,
   activeSeason: number,
-  episodes: { episode_number?: number | null }[],
-  episodeCount: number | null | undefined,
+  episodes: SeasonEpisode[],
+  episodeCountFallback = 0,
 ) {
   const watched = useMemo(
     () =>
@@ -20,25 +24,20 @@ export function useSeasonProgress(
     [watchedIds, activeSeason, episodes],
   );
 
-  const pct = useMemo(
-    () =>
-      episodeCount && episodeCount > 0
-        ? Math.round((watched / episodeCount) * 100)
-        : 0,
-    [watched, episodeCount],
-  );
+  const total = episodes.length || episodeCountFallback || 0;
+  const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
 
-  return { watched, pct };
+  return { watched, total, pct };
 }
 
-// Togglea un episodio dentro del Set
 export function toggleEpisode(
-  prev: Set<string>,
+  watchedIds: Set<string>,
   seasonNum: number,
   episodeNum: number,
 ): Set<string> {
-  const next = new Set(prev);
+  const next = new Set(watchedIds);
   const key = episodeKey(seasonNum, episodeNum);
-  next.has(key) ? next.delete(key) : next.add(key);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
   return next;
 }

@@ -24,8 +24,11 @@ export const HomeLoggedPage: React.FC<HomeLoggedProps> = ({ username }) => {
   const navigate = useNavigate();
   const greetingName = username || "Cinéfilo";
 
+  const { activeZone, setActiveZone } = useHomeNavigation();
   const {
     loading,
+    loadingSala,
+    loadingVitrina,
     error,
     diary,
     watchlist,
@@ -37,12 +40,13 @@ export const HomeLoggedPage: React.FC<HomeLoggedProps> = ({ username }) => {
     arcos,
     forYouMovies,
     tonightMovie,
+    continueWatching,
+    refreshContinueWatching,
     needsOnboarding,
     setNeedsOnboarding,
     setFollowingReviews,
-  } = useHomeData(username);
+  } = useHomeData(username, activeZone);
 
-  const { activeZone, setActiveZone } = useHomeNavigation();
   const { likedFeedIds, likeBusyIds, handleToggleFeedLike } = useFeedActions(setFollowingReviews);
 
   const [watchedTonight, setWatchedTonight] = React.useState(false);
@@ -69,18 +73,9 @@ export const HomeLoggedPage: React.FC<HomeLoggedProps> = ({ username }) => {
     }));
   }, [publicLists]);
 
-  const hasData = tonightMovie || forYouMovies.length > 0 || followingReviews.length > 0;
-
-  if (loading && !hasData) {
-    return (
-      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <p>Cargando CineVault...</p>
-      </div>
-    );
-  }
-
   return (
     <div 
+      data-testid="home-logged"
       className={styles.homeRoot} 
       style={{ 
         background: C.bg, 
@@ -139,14 +134,31 @@ export const HomeLoggedPage: React.FC<HomeLoggedProps> = ({ username }) => {
         })}
       </div>
 
+      <div className={styles.zoneMobileTabs} role="tablist" aria-label="Zonas de inicio">
+        {ZONES.map((zone) => (
+          <button
+            key={zone.id}
+            role="tab"
+            aria-selected={activeZone === zone.id}
+            className={`${styles.zoneMobileTab} ${activeZone === zone.id ? styles.active : ""}`}
+            onClick={() => setActiveZone(zone.id)}
+          >
+            {zone.symbol} {zone.name}
+          </button>
+        ))}
+      </div>
+
       <main className={styles.mainContent}>
         {error && <div style={{ color: "#FF8A8A", marginBottom: 16 }}>{error}</div>}
 
         <AnimatePresence mode="wait">
           {activeZone === "entrada" && (
             <EntradaZone 
+              loading={loading}
               tonightFilm={tonightMovie}
               forYouMovies={forYouMovies}
+              continueWatching={continueWatching}
+              onRefreshContinueWatching={refreshContinueWatching}
               diary={diary}
               followingReviews={followingReviews}
               likedFeedIds={likedFeedIds}
@@ -157,23 +169,45 @@ export const HomeLoggedPage: React.FC<HomeLoggedProps> = ({ username }) => {
             />
           )}
           {activeZone === "sala" && (
-            <SalaZone 
-              vault={vault}
-              diary={diary}
-              reviews={reviews}
-              username={username}
-              greetingName={greetingName}
-              watchlistLength={watchlist.length}
-            />
+            loadingSala && vault.length === 0 ? (
+              <div
+                aria-busy="true"
+                style={{
+                  height: 220,
+                  background: "linear-gradient(90deg, #101010 25%, #171717 50%, #101010 75%)",
+                  border: `1px solid ${C.border}`,
+                }}
+              />
+            ) : (
+              <SalaZone 
+                vault={vault}
+                diary={diary}
+                reviews={reviews}
+                username={username}
+                greetingName={greetingName}
+                watchlistLength={watchlist.length}
+              />
+            )
           )}
           {activeZone === "vitrina" && (
-            <VitrinaZone 
-              searchValue={searchValue}
-              setSearchValue={setSearchValue}
-              arcos={arcos}
-              directorCards={directorCards}
-              communityLists={communityLists}
-            />
+            loadingVitrina && arcos.length === 0 && directorCards.length === 0 ? (
+              <div
+                aria-busy="true"
+                style={{
+                  height: 220,
+                  background: "linear-gradient(90deg, #101010 25%, #171717 50%, #101010 75%)",
+                  border: `1px solid ${C.border}`,
+                }}
+              />
+            ) : (
+              <VitrinaZone 
+                searchValue={searchValue}
+                setSearchValue={setSearchValue}
+                arcos={arcos}
+                directorCards={directorCards}
+                communityLists={communityLists}
+              />
+            )
           )}
         </AnimatePresence>
 

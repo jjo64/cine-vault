@@ -10,16 +10,26 @@ export function EpisodeTracker() {
 
   const seasons =
     detail.season_details?.filter((s) => s.season_number > 0) || [];
-  const total = detail.number_of_episodes || 0;
+  const getSeasonTotal = (s: (typeof seasons)[number]) =>
+    s.episodes?.length || s.episode_count || 0;
+  const computedTotal = seasons.reduce((acc, s) => acc + getSeasonTotal(s), 0);
+  const total = computedTotal || detail.number_of_episodes || 0;
   const watched = watchedIds.size;
-  const pct = total > 0 ? Math.round((watched / total) * 100) : 0;
+  const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
 
-  let cumulative = 0;
-  const boundaries = seasons.map((s) => {
-    const start = total > 0 ? cumulative / total : 0;
-    cumulative += s.episode_count || 0;
-    return { season: s.season_number, start: start * 100, subtitle: s.name };
-  });
+  const boundaries = seasons.reduce<
+    Array<{ season: number; start: number; subtitle: string }>
+  >((acc, s, idx) => {
+    const prevCumulative =
+      idx === 0
+        ? 0
+        : seasons
+            .slice(0, idx)
+            .reduce((sum, prev) => sum + getSeasonTotal(prev), 0);
+    const start = total > 0 ? prevCumulative / total : 0;
+    acc.push({ season: s.season_number, start: start * 100, subtitle: s.name });
+    return acc;
+  }, []);
 
   return (
     <motion.section
@@ -83,9 +93,8 @@ export function EpisodeTracker() {
         >
           <motion.div
             initial={{ width: 0 }}
-            whileInView={{ width: `${pct}%` }}
-            viewport={{ once: true }}
-            transition={{ duration: 1.2, ease: "easeOut" }}
+            animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
             style={{
               height: "100%",
               background: `linear-gradient(to right, ${C.accentDim}, ${C.accent})`,

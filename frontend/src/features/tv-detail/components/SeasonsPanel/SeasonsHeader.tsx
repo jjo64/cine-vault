@@ -85,28 +85,41 @@ export default function SeasonHeader({
           </div>
         )}
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div
-            style={{
-              flex: 1,
-              maxWidth: 200,
-              height: 2,
-              background: C.border,
-              borderRadius: 1,
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                width: `${pct}%`,
-                background: C.accent,
-                borderRadius: 1,
-                transition: "width 0.4s",
-              }}
-            />
-          </div>
-          <span style={{ fontSize: 10, color: C.textSoft, fontFamily: SANS }}>
-            {watched}/{season.episode_count} vistos
-          </span>
+          {(() => {
+            const totalEpisodes =
+              season.episodes?.length || season.episode_count || 0;
+            const computedPct =
+              totalEpisodes > 0
+                ? Math.min(100, Math.round((watched / totalEpisodes) * 100))
+                : pct;
+            return (
+              <>
+                <div
+                  style={{
+                    flex: 1,
+                    maxWidth: 200,
+                    height: 3,
+                    background: C.border,
+                    borderRadius: 2,
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      height: "100%",
+                      width: `${computedPct}%`,
+                      background: C.accent,
+                      borderRadius: 2,
+                      transition: "width 0.35s ease",
+                    }}
+                  />
+                </div>
+                <span style={{ fontSize: 11, color: C.textSoft, fontFamily: SANS }}>
+                  {watched}/{totalEpisodes} vistos ({computedPct}%)
+                </span>
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

@@ -1505,12 +1505,23 @@ export const obtenerDetalleTVService = async (id: string) => {
 
       const seasonDetails = await pMap(
         seasonNumbers,
-        async (seasonNumber: number) =>
-          consultarTMDB(
+        async (seasonNumber: number) => {
+          const seasonData: any = await consultarTMDB(
             `tv/${id}/season/${seasonNumber}`,
             { language: "es-ES" },
             { includeDefaultLanguage: false }
-          ),
+          )
+          const episodeCount =
+            typeof seasonData?.episode_count === "number"
+              ? seasonData.episode_count
+              : Array.isArray(seasonData?.episodes)
+                ? seasonData.episodes.length
+                : 0
+          return {
+            ...seasonData,
+            episode_count: episodeCount,
+          }
+        },
         { concurrency: 3 }
       )
 

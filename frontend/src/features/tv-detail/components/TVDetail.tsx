@@ -353,13 +353,16 @@ export function TVDetail() {
         <main>
           <Synopsis />
           {detail.season_details?.some(
-            (s) => s.season_number > 0 && (s.episode_count || 0) > 0,
+            (s) =>
+              s.season_number > 0 &&
+              (s.episodes?.length || s.episode_count || 0) > 0,
           ) && <EpisodeTracker />}
           <SeasonsPanel
             detail={detail}
             watchedIds={watchedIds}
             onToggleEpisode={toggleEpisodeWatched}
             isAuthenticated={isAuthenticated}
+            viewerId={viewer?.id ?? null}
           />
           <Gallery />
           <CrewSection detail={detail} />

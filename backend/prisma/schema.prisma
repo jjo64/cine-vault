@@ -271,6 +271,10 @@ model users {
   feed_bookmarks                      user_feed_bookmarks[]
   feed_hides                          user_feed_hides[]
   followed_persons                    user_followed_persons[]
+  tv_episode_progress                 tv_episode_progress[]
+  tv_season_favorites                 tv_season_favorites[]
+  tv_episode_ratings                  tv_episode_ratings[]
+  tv_episode_comments                 tv_episode_comments[]
   user_lists                          user_lists[]
   user_strikes                        user_strikes[]
   vault                               vault[]
@@ -799,3 +803,59 @@ model recommendation_rewards {
   @@unique([user_id, recommendation_id])
   @@index([user_id])
 }
+
+model tv_episode_progress {
+  id             Int      @id @default(autoincrement())
+  user_id        Int
+  tmdb_tv_id     Int
+  season_number  Int
+  episode_number Int
+  watched_at     DateTime @default(now()) @db.Timestamp(0)
+  users          users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_tv_ep_progress_user")
+
+  @@unique([user_id, tmdb_tv_id, season_number, episode_number], map: "uniq_tv_ep_progress_user_ep")
+  @@index([user_id, watched_at], map: "idx_tv_ep_progress_user_watched")
+  @@index([user_id, tmdb_tv_id], map: "idx_tv_ep_progress_user_tv")
+}
+
+model tv_season_favorites {
+  id             Int      @id @default(autoincrement())
+  user_id        Int
+  tmdb_tv_id     Int
+  season_number  Int
+  episode_number Int
+  updated_at     DateTime @default(now()) @updatedAt @db.Timestamp(0)
+  users          users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_tv_season_fav_user")
+
+  @@unique([user_id, tmdb_tv_id, season_number], map: "uniq_tv_season_fav_user_season")
+  @@index([user_id, tmdb_tv_id], map: "idx_tv_season_fav_user_tv")
+}
+
+model tv_episode_ratings {
+  id             Int      @id @default(autoincrement())
+  user_id        Int
+  tmdb_tv_id     Int
+  season_number  Int
+  episode_number Int
+  rating         Decimal  @db.Decimal(2, 1)
+  updated_at     DateTime @default(now()) @updatedAt @db.Timestamp(0)
+  users          users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_tv_ep_rating_user")
+
+  @@unique([user_id, tmdb_tv_id, season_number, episode_number], map: "uniq_tv_ep_rating_user_ep")
+  @@index([tmdb_tv_id, season_number, episode_number], map: "idx_tv_ep_rating_ep")
+}
+
+model tv_episode_comments {
+  id             Int      @id @default(autoincrement())
+  user_id        Int
+  tmdb_tv_id     Int
+  season_number  Int
+  episode_number Int
+  content        String   @db.Text
+  created_at     DateTime @default(now()) @db.Timestamp(0)
+  users          users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_tv_ep_comment_user")
+
+  @@index([tmdb_tv_id, season_number, episode_number, created_at], map: "idx_tv_ep_comment_ep_created")
+  @@index([user_id, created_at], map: "idx_tv_ep_comment_user_created")
+}
+
