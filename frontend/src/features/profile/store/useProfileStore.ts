@@ -20,6 +20,7 @@ const initialStats = {
 
 export const useProfileStore = create<ProfileStore>((set) => ({
   loading: true,
+  headerLoaded: false,
   error: null,
   isAuthenticated: false,
   isOwnProfile: false,
@@ -55,7 +56,9 @@ export const useProfileStore = create<ProfileStore>((set) => ({
   setError: (error) => set({ error }),
   setAuthAndProfileRoles: (isAuthenticated, isOwnProfile, isPublicProfile, targetUserId) =>
     set({ isAuthenticated, isOwnProfile, isPublicProfile, targetUserId }),
-  setProfileData: (data) => set({ ...data }),
+  setProfileHeader: (profileHeader, stats, isFollowing) =>
+    set({ profileHeader, stats, isFollowing, headerLoaded: true }),
+  setProfileData: (data) => set({ ...data, headerLoaded: true }),
   setSignature: (signature) => set({ signature }),
   setCuratedGalleryItems: (curatedGalleryItems) => set({ curatedGalleryItems }),
   setFollowingState: (isFollowing, followersCount) =>
@@ -70,6 +73,7 @@ export const useProfileStore = create<ProfileStore>((set) => ({
   resetStore: () =>
     set({
       loading: true,
+      headerLoaded: false,
       error: null,
       isAuthenticated: false,
       isOwnProfile: false,

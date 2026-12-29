@@ -164,12 +164,19 @@ export function useProfileData(usernameParam?: string) {
   const setLoading = useProfileStore((s) => s.setLoading);
   const setError = useProfileStore((s) => s.setError);
   const setAuthAndProfileRoles = useProfileStore((s) => s.setAuthAndProfileRoles);
+  const setProfileHeader = useProfileStore((s) => s.setProfileHeader);
   const setProfileData = useProfileStore((s) => s.setProfileData);
   const resetStore = useProfileStore((s) => s.resetStore);
   const setFollowingState = useProfileStore((s) => s.setFollowingState);
 
   const [refCount, setRefCount] = useState(0);
   const refresh = () => setRefCount((prev) => prev + 1);
+
+  useEffect(() => {
+    const onDiaryUpdated = () => setRefCount((prev) => prev + 1);
+    window.addEventListener("diary-updated", onDiaryUpdated);
+    return () => window.removeEventListener("diary-updated", onDiaryUpdated);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -224,6 +231,32 @@ export function useProfileData(usernameParam?: string) {
 
         setAuthAndProfileRoles(authActive, finalIsOwn, finalIsPublic, resolvedTargetId);
 
+        // Hidratar cabecera inmediatamente antes de esperar al resto de llamadas y metadatos TMDB
+        const initialYear = profileData.created_at
+          ? new Date(profileData.created_at).getFullYear().toString()
+          : "2024";
+        const initialBio = (profileData.bio || "").trim() || "Sin biografía todavía.";
+        const initialProfileHeader: ProfileHeaderData = {
+          displayName: profileData.username || "Perfil",
+          username: profileData.username || "",
+          memberSince: initialYear,
+          avatarUrl: profileData.avatar_url || IMG.avatar,
+          bio: initialBio,
+          membership: profileData.membership,
+        };
+        const initialHeaderStats: ProfileStatsData = {
+          views: profileData._count?.diary_entries ?? 0,
+          reviews: 0,
+          watchlist: profileData._count?.watchlist ?? 0,
+          following: profileData._count?.follows_follows_follower_idTousers ?? 0,
+          followers: profileData._count?.follows_follows_following_idTousers ?? 0,
+        };
+        setProfileHeader(
+          initialProfileHeader,
+          initialHeaderStats,
+          Boolean(profileData.is_following),
+        );
+
         const authToken = finalIsOwn ? token : null;
 
         const signatureFallback = {
@@ -254,6 +287,7 @@ export function useProfileData(usernameParam?: string) {
           badgesData,
           vaultData,
           viewerDiaryData,
+          rawListsData,
         ] = await Promise.all([
           fetchDiary(resolvedTargetId, authToken, finalIsOwn),
           fetchWatchlist(resolvedTargetId, authToken, finalIsOwn),
@@ -281,6 +315,7 @@ export function useProfileData(usernameParam?: string) {
             items: [],
           })),
           viewerDiaryPromise,
+          finalIsOwn ? getMyLists().catch(() => []) : Promise.resolve([]),
         ]);
 
         if (!active) return;
@@ -311,19 +346,15 @@ export function useProfileData(usernameParam?: string) {
               ? curatedGalleryData.items
               : [];
 
-        // Cargar listas si es perfil propio
-        let userListsData: UserListSummaryItem[] = [];
-        if (finalIsOwn) {
-          const lists = await getMyLists().catch(() => []);
-          if (!active) return;
-          userListsData = (Array.isArray(lists) ? lists : []).map((list) => ({
-            id: list.id,
-            name: list.name,
-            itemsCount: list.items_count,
-            isPublic: list.is_public,
-            description: list.description ?? null,
-          }));
-        }
+        const userListsData: UserListSummaryItem[] = finalIsOwn
+          ? (Array.isArray(rawListsData) ? rawListsData : []).map((list) => ({
+              id: list.id,
+              name: list.name,
+              itemsCount: list.items_count,
+              isPublic: list.is_public,
+              description: list.description ?? null,
+            }))
+          : [];
 
         const tmdbByMovieId = new Map<number, number | null>();
         const initialMap = new Map<number, EnrichedMovie>();
@@ -697,7 +728,7 @@ export function useProfileData(usernameParam?: string) {
     return () => {
       active = false;
     };
-  }, [usernameParam, refCount, setLoading, setError, setAuthAndProfileRoles, setProfileData, resetStore, setFollowingState]);
+  }, [usernameParam, refCount, setLoading, setError, setAuthAndProfileRoles, setProfileHeader, setProfileData, resetStore, setFollowingState]);
 
   return { refresh };
 }

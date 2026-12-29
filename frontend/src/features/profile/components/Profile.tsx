@@ -41,6 +41,7 @@ export function Profile() {
 
   // Store variables
   const loading = useProfileStore((s) => s.loading);
+  const headerLoaded = useProfileStore((s) => s.headerLoaded);
   const error = useProfileStore((s) => s.error);
   const isAuthenticated = useProfileStore((s) => s.isAuthenticated);
   const isOwnProfile = useProfileStore((s) => s.isOwnProfile);
@@ -281,7 +282,24 @@ export function Profile() {
 
       <GrainOverlay />
 
-      <ProfileHero onToggleFollow={handleToggleFollow} />
+      {loading && !headerLoaded ? (
+        <div
+          className={styles.heroSkeleton}
+          aria-busy="true"
+          aria-label="Cargando perfil"
+        >
+          <div className={styles.heroSkeletonInner}>
+            <div className={styles.heroSkeletonAvatar} />
+            <div className={styles.heroSkeletonLines}>
+              <div className={styles.heroSkeletonTitle} />
+              <div className={styles.heroSkeletonMeta} />
+              <div className={styles.heroSkeletonBio} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        <ProfileHero onToggleFollow={handleToggleFollow} />
+      )}
 
       {isAuthenticated && isPublicProfile && (
         <CompatibilityBanner
@@ -289,11 +307,13 @@ export function Profile() {
         />
       )}
 
-      <CinematicSignature
-        value={signature}
-        canEdit={canEditProfile}
-        onSave={handleSaveSignature}
-      />
+      {headerLoaded && (
+        <CinematicSignature
+          value={signature}
+          canEdit={canEditProfile}
+          onSave={handleSaveSignature}
+        />
+      )}
 
       <TabsBar
         active={activeTab}
@@ -301,9 +321,9 @@ export function Profile() {
       />
 
       <div className={styles.pageContentWrapper}>
-        {loading && (
+        {loading && headerLoaded && (
           <div className={styles.loadingText}>
-            Cargando perfil...
+            Cargando contenido del perfil...
           </div>
         )}
         {error && (
@@ -316,29 +336,31 @@ export function Profile() {
           </div>
         )}
 
-        <div className={styles.gridLayout}>
-          <div className={styles.gridMain}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.3 }}
-              >
-                {panels[activeTab]}
-              </motion.div>
-            </AnimatePresence>
+        {headerLoaded && (
+          <div className={styles.gridLayout}>
+            <div className={styles.gridMain}>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {panels[activeTab]}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+            {showDesktopSidebar && (
+              <ProfileSidebar
+                recentlyWatched={recentlyWatched}
+                reviewItems={reviewItems}
+                userBadges={userBadges}
+                allDiaryFilms={allDiaryFilms}
+              />
+            )}
           </div>
-          {showDesktopSidebar && (
-            <ProfileSidebar
-              recentlyWatched={recentlyWatched}
-              reviewItems={reviewItems}
-              userBadges={userBadges}
-              allDiaryFilms={allDiaryFilms}
-            />
-          )}
-        </div>
+        )}
       </div>
 
       <Footer />

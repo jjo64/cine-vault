@@ -122,6 +122,7 @@ export type PROFILE_TABS_TYPE =
 export interface ProfileStore {
   // Carga
   loading: boolean;
+  headerLoaded: boolean;
   error: string | null;
   isAuthenticated: boolean;
   isOwnProfile: boolean;
@@ -162,6 +163,11 @@ export interface ProfileStore {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   setAuthAndProfileRoles: (auth: boolean, isOwn: boolean, isPublic: boolean, targetId: number | null) => void;
+  setProfileHeader: (
+    profileHeader: ProfileHeaderData,
+    stats: ProfileStatsData,
+    isFollowing: boolean,
+  ) => void;
   setProfileData: (data: {
     profileHeader: ProfileHeaderData;
     stats: ProfileStatsData;
