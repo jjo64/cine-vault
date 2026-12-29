@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Award,
   Bell,
   Calendar,
   ChevronDown,
-  ChevronLeft,
   ChevronUp,
   ExternalLink,
   Film,
@@ -43,7 +42,6 @@ import { FilmRow } from "./FilmRow";
 import styles from "./PersonPageView.module.css";
 
 export function PersonPageView() {
-  const navigate = useNavigate();
   const { loading, error, person, credits } = usePersonData();
 
   const [following, setFollowing] = useState(false);
@@ -270,10 +268,6 @@ export function PersonPageView() {
             transition={{ duration: 1, ease: "easeOut", delay: 0.1 }}
             className={styles.heroContent}
           >
-            <button onClick={() => navigate(-1)} className={styles.backButton}>
-              <ChevronLeft size={14} /> Volver
-            </button>
-
             <div className={styles.departmentTag}>
               <Film size={10} /> {departmentLabel}
             </div>

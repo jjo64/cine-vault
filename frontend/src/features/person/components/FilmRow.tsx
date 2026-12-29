@@ -30,7 +30,7 @@ export function FilmRow({ item, badge }: FilmRowProps) {
             className={styles.filmPoster}
           />
         </div>
-        <div>
+        <div className={styles.filmInfoCol}>
           <div className={styles.filmTitle}>{title}</div>
           <div className={styles.filmBadges}>
             {badge ? (

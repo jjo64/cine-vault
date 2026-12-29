@@ -1,7 +1,7 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
-import { SlidersHorizontal, X, Film, User } from "lucide-react";
+import { SlidersHorizontal, X, Film, User, Search } from "lucide-react";
 import { useSearchStore } from "../store/useSearchStore";
 import { useSearchData } from "../hooks/useSearchData";
 import { useEnrichFilms } from "../hooks/useEnrichFilms";
@@ -25,8 +25,57 @@ import styles from "./SearchResults.module.css";
 const PER_PAGE = 5;
 
 export function SearchResults() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q")?.trim() || "";
+  const [prevUrlQuery, setPrevUrlQuery] = useState(query);
+  const [inputValue, setInputValue] = useState(query);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  if (query !== prevUrlQuery) {
+    setPrevUrlQuery(query);
+    setInputValue(query);
+  }
+
+  useEffect(() => {
+    if (!query) {
+      searchInputRef.current?.focus();
+    }
+  }, [query]);
+
+  useEffect(() => {
+    const trimmed = inputValue.trim();
+    if (trimmed === query) return;
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (trimmed) {
+        next.set("q", trimmed);
+      } else {
+        next.delete("q");
+      }
+      setSearchParams(next, { replace: true });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [inputValue, query, searchParams, setSearchParams]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inputValue.trim();
+    const next = new URLSearchParams(searchParams);
+    if (trimmed) {
+      next.set("q", trimmed);
+    } else {
+      next.delete("q");
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleClearSearch = () => {
+    setInputValue("");
+    const next = new URLSearchParams(searchParams);
+    next.delete("q");
+    setSearchParams(next, { replace: true });
+    searchInputRef.current?.focus();
+  };
 
   // 1. Carga de datos y detalles
   useSearchData(query);
@@ -189,6 +238,8 @@ export function SearchResults() {
     ),
   );
 
+  const safePage = Math.min(page, totalPages);
+
   const pageFilms = useMemo(() => {
     return (
       activeTab === "film"
@@ -196,8 +247,8 @@ export function SearchResults() {
         : activeTab === "tv"
           ? filteredSeries
           : filteredFilms
-    ).slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  }, [activeTab, page, filteredMovies, filteredSeries, filteredFilms]);
+    ).slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
+  }, [activeTab, safePage, filteredMovies, filteredSeries, filteredFilms]);
 
   useEnrichFilms(pageFilms);
 
@@ -213,14 +264,54 @@ export function SearchResults() {
     <div className={styles.container}>
       <Grain />
 
-      <div style={{ paddingTop: "var(--nav-height, 72px)" }}>
+      <div className={styles.navSpacer}>
+        {/* Barra de búsqueda en página (esencial en mobile) */}
+        <div className={styles.searchBarSection}>
+          <form className={styles.searchForm} onSubmit={handleSearchSubmit}>
+            <Search size={16} className={styles.searchFormIcon} aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              className={styles.searchFormInput}
+              placeholder="Buscar películas, series, personas o usuarios..."
+              value={inputValue}
+              onChange={(e) => {
+                setInputValue(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Buscar en CineVault"
+            />
+            {inputValue && (
+              <button
+                type="button"
+                className={styles.searchClearBtn}
+                onClick={handleClearSearch}
+                aria-label="Limpiar búsqueda"
+              >
+                <X size={15} />
+              </button>
+            )}
+            <button type="submit" className={styles.searchSubmitBtn}>
+              Buscar
+            </button>
+          </form>
+        </div>
+
         {/* Barra de cabecera de resultados */}
         <div className={styles.searchHeader}>
           <div>
-            <span className={styles.resultsCount}>
-              {counts.all} resultado{counts.all !== 1 ? "s" : ""}
-            </span>
-            <span className={styles.resultsQuery}> para "{query || "..."}"</span>
+            {query ? (
+              <>
+                <span className={styles.resultsCount}>
+                  {counts.all} resultado{counts.all !== 1 ? "s" : ""}
+                </span>
+                <span className={styles.resultsQuery}> para "{query}"</span>
+              </>
+            ) : (
+              <span className={styles.resultsQuery}>
+                Explora películas, series, artistas y miembros
+              </span>
+            )}
           </div>
           <div className={styles.headerActions}>
             <button
@@ -324,7 +415,7 @@ export function SearchResults() {
 
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${activeTab}-${page}-${JSON.stringify(filters)}`}
+                key={`${activeTab}-${safePage}-${JSON.stringify(filters)}`}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -470,13 +561,9 @@ export function SearchResults() {
             {(activeTab === "all" ||
               activeTab === "film" ||
               activeTab === "tv") &&
-              (activeTab === "film"
-                ? filteredMovies.length
-                : activeTab === "tv"
-                  ? filteredSeries.length
-                  : filteredFilms.length) > PER_PAGE && (
+              totalPages > 1 && (
                 <Pagination
-                  current={page}
+                  current={safePage}
                   total={totalPages}
                   onPage={(nextPage) => {
                     setPage(nextPage);

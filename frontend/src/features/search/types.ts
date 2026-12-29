@@ -64,6 +64,9 @@ export interface SearchState {
   personResults: PersonResult[];
   userResults: UserResult[];
   fetchError: string | null;
+  apiPage: number;
+  apiTotalPages: number;
+  isLoadingMore: boolean;
 }
 
 export interface SearchStore extends SearchState {
@@ -77,10 +80,12 @@ export interface SearchStore extends SearchState {
   setMyDiary: (diary: number[]) => void;
   setEnrichedFilms: (enriched: Record<number, FilmDetails> | ((prev: Record<number, FilmDetails>) => Record<number, FilmDetails>)) => void;
   setLoadingFilmDetails: (loading: Record<number, boolean> | ((prev: Record<number, boolean>) => Record<number, boolean>)) => void;
-  setFilmResults: (results: FilmResult[]) => void;
-  setPersonResults: (results: PersonResult[]) => void;
+  setFilmResults: (results: FilmResult[] | ((prev: FilmResult[]) => FilmResult[])) => void;
+  setPersonResults: (results: PersonResult[] | ((prev: PersonResult[]) => PersonResult[])) => void;
   setUserResults: (results: UserResult[]) => void;
   setFetchError: (error: string | null) => void;
+  setApiPagination: (apiPage: number, apiTotalPages: number) => void;
+  setIsLoadingMore: (loading: boolean) => void;
   addToWatchlistStore: (movieId: number) => void;
   removeFromWatchlistStore: (movieId: number) => void;
   addToDiaryStore: (movieId: number) => void;

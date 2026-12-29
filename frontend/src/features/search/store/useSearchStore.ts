@@ -17,6 +17,9 @@ export const useSearchStore = create<SearchStore>((set) => ({
   personResults: [],
   userResults: [],
   fetchError: null,
+  apiPage: 1,
+  apiTotalPages: 1,
+  isLoadingMore: false,
 
   setActiveTab: (activeTab) => set({ activeTab }),
   setFilters: (filters) =>
@@ -49,10 +52,24 @@ export const useSearchStore = create<SearchStore>((set) => ({
           ? loadingFilmDetails(state.loadingFilmDetails)
           : loadingFilmDetails,
     })),
-  setFilmResults: (filmResults) => set({ filmResults }),
-  setPersonResults: (personResults) => set({ personResults }),
+  setFilmResults: (filmResults) =>
+    set((state) => ({
+      filmResults:
+        typeof filmResults === "function"
+          ? filmResults(state.filmResults)
+          : filmResults,
+    })),
+  setPersonResults: (personResults) =>
+    set((state) => ({
+      personResults:
+        typeof personResults === "function"
+          ? personResults(state.personResults)
+          : personResults,
+    })),
   setUserResults: (userResults) => set({ userResults }),
   setFetchError: (fetchError) => set({ fetchError }),
+  setApiPagination: (apiPage, apiTotalPages) => set({ apiPage, apiTotalPages }),
+  setIsLoadingMore: (isLoadingMore) => set({ isLoadingMore }),
 
   addToWatchlistStore: (movieId) =>
     set((state) => ({

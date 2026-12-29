@@ -20,6 +20,76 @@
   text-align: left;
 }
 
+.navSpacer {
+  padding-top: var(--nav-height, 64px);
+}
+
+.searchBarSection {
+  padding: 20px 48px 0;
+}
+
+.searchForm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cv-surface);
+  border: 1px solid var(--cv-border);
+  padding: 6px 6px 6px 14px;
+  max-width: 720px;
+  transition: border-color 0.2s ease;
+}
+
+.searchForm:focus-within {
+  border-color: var(--cv-accent-dim);
+}
+
+.searchFormIcon {
+  color: var(--cv-accent);
+  flex-shrink: 0;
+}
+
+.searchFormInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--cv-text);
+  font-family: var(--cv-font-sans);
+  font-size: 14px;
+  padding: 8px 0;
+}
+
+.searchFormInput::placeholder {
+  color: var(--cv-text-muted);
+}
+
+.searchClearBtn {
+  background: transparent;
+  border: none;
+  color: var(--cv-text-soft);
+  cursor: pointer;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.searchSubmitBtn {
+  background: var(--cv-accent);
+  color: var(--cv-bg);
+  border: none;
+  padding: 10px 18px;
+  font-family: var(--cv-font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .searchHeader {
   border-bottom: 1px solid var(--cv-border);
   padding: 20px 48px;
@@ -289,18 +359,54 @@
 
 /* Responsive */
 @media (max-width: 1024px) {
+  .searchBarSection {
+    padding: 18px 24px 0;
+  }
   .searchHeader {
-    padding: 20px 24px;
+    padding: 18px 24px;
   }
   .tabsBar {
     padding: 0 24px;
   }
   .mainContent {
-    padding: 90px 16px 42px;
+    padding: 24px 16px 42px;
   }
 }
 
 @media (max-width: 768px) {
+  .navSpacer {
+    padding-top: 56px;
+  }
+
+  .searchBarSection {
+    padding: 16px 16px 0;
+  }
+
+  .searchForm {
+    padding: 4px 4px 4px 12px;
+    gap: 8px;
+  }
+
+  .searchFormInput {
+    font-size: 14px;
+  }
+
+  .searchSubmitBtn {
+    padding: 10px 14px;
+  }
+
+  .searchHeader {
+    padding: 14px 16px;
+  }
+
+  .resultsCount {
+    font-size: 22px;
+  }
+
+  .resultsQuery {
+    font-size: 17px;
+  }
+
   .desktopFilters {
     display: none !important;
   }
@@ -320,7 +426,7 @@
 
   .mainContent {
     flex-direction: column;
-    padding: 82px 12px 36px;
+    padding: 20px 12px 36px;
   }
 
   .mobileFiltersBtn {
@@ -328,6 +434,6 @@
   }
 
   .resultsPanel {
-    padding: 32px 16px;
+    padding: 8px 4px 24px;
   }
 }
