@@ -1,4 +1,4 @@
-CREATE TABLE `tv_episode_progress` (
+CREATE TABLE IF NOT EXISTS `tv_episode_progress` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `user_id` INT NOT NULL,
   `tmdb_tv_id` INT NOT NULL,
@@ -12,7 +12,7 @@ CREATE TABLE `tv_episode_progress` (
   CONSTRAINT `fk_tv_ep_progress_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `tv_season_favorites` (
+CREATE TABLE IF NOT EXISTS `tv_season_favorites` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `user_id` INT NOT NULL,
   `tmdb_tv_id` INT NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE `tv_season_favorites` (
   CONSTRAINT `fk_tv_season_fav_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `tv_episode_ratings` (
+CREATE TABLE IF NOT EXISTS `tv_episode_ratings` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `user_id` INT NOT NULL,
   `tmdb_tv_id` INT NOT NULL,
@@ -39,7 +39,7 @@ CREATE TABLE `tv_episode_ratings` (
   CONSTRAINT `fk_tv_ep_rating_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `tv_episode_comments` (
+CREATE TABLE IF NOT EXISTS `tv_episode_comments` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `user_id` INT NOT NULL,
   `tmdb_tv_id` INT NOT NULL,

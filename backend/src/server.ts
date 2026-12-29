@@ -58,6 +58,7 @@ import { seoHeaders } from "./middlewares/seoHeaders.js"
 // --- Librerías y Utilidades ---
 import { limpiarUsuariosNoVerificados } from "./lib/jobs.js"
 import { initSocketIO } from "./config/socketio.config.js"
+import { ensureTVTrackingTables } from "./services/tvTracking.services.js"
 
 // --- Documentación Swagger ---
 import swaggerUi from "swagger-ui-express"
@@ -362,4 +363,8 @@ httpServer.listen(PUERTO, () => {
   console.log(`Bóveda Cinematográfica Abierta: http://localhost:${PUERTO}`)
   console.log(`Entorno: ${process.env.NODE_ENV || "development"}`)
   console.log(`-----------------------------------------------------------\n`)
+
+  ensureTVTrackingTables().catch((err) => {
+    console.warn("[TVTracking] No se pudieron verificar tablas al arranque:", err?.message || err)
+  })
 })
