@@ -7,9 +7,9 @@ import AuthenticatedNavbar from "./components/AuthenticatedNavbar";
 //import { ModernNavbar } from "./components/layout/ModernNavbar";
 import { GlobalDiaryModal } from "./components/GlobalDiaryModal";
 import { useAuthStore } from "./store/useAuthStore";
+import Home from "./pages/Home";
 import "./App.css";
 
-const Home = lazy(() => import("./pages/Home"));
 const FeedPage = lazy(() => import("./pages/Feed"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
 const ForYouPage = lazy(() => import("./pages/ForYou"));

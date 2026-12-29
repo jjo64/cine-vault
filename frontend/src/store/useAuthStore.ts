@@ -1,8 +1,10 @@
 import { create } from "zustand";
 import {
+  getCachedUserHint,
   getCurrentUser,
   getStoredAccessToken,
   refreshAccessToken,
+  setCachedUserHint,
   type AuthUser,
 } from "../services/authServices";
 
@@ -52,22 +54,28 @@ export const useAuthStore = create<AuthState>((set, get) => {
     });
   };
 
+  const initialHint = getCachedUserHint();
+  const hasInitialToken = Boolean(getStoredAccessToken());
+
   return {
-    user: null,
-    authReady: false,
+    user: initialHint,
+    authReady: Boolean(initialHint) || !hasInitialToken,
     bootstrapped: false,
 
     refreshUser: async () => {
       try {
         const currentUser = await getCurrentUser();
+        setCachedUserHint(currentUser);
         set({ user: currentUser, authReady: true, bootstrapped: true });
       } catch {
+        setCachedUserHint(null);
         set({ user: null, authReady: true, bootstrapped: true });
       }
     },
 
     clearUser: () => {
       clearSilentRefresh();
+      setCachedUserHint(null);
       set({ user: null, authReady: true, bootstrapped: true });
     },
 

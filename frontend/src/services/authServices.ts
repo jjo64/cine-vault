@@ -33,6 +33,7 @@ const GOOGLE_REDIRECT_URI_PROD =
 const GOOGLE_REDIRECT_URI_DEV =
   "http://localhost:4000/api/auth/google/callback";
 const ACCESS_TOKEN_KEY = "token";
+const USER_HINT_KEY = "cinevault:user_hint";
 const AUTH_STORAGE_MODE_RAW = String(
   import.meta.env.VITE_AUTH_STORAGE_MODE || "hybrid",
 ).toLowerCase();
@@ -89,6 +90,50 @@ export const clearStoredAccessToken = () => {
   cachedCurrentUser = null;
   currentUserInFlight = null;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(USER_HINT_KEY);
+};
+
+export const getCachedUserHint = (): AuthUser | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(USER_HINT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthUser> | null;
+    if (
+      parsed &&
+      typeof parsed.id === "number" &&
+      typeof parsed.username === "string" &&
+      parsed.username.trim().length > 0
+    ) {
+      return parsed as AuthUser;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+export const setCachedUserHint = (user: AuthUser | null) => {
+  if (typeof window === "undefined") return;
+  try {
+    if (!user) {
+      localStorage.removeItem(USER_HINT_KEY);
+      return;
+    }
+    localStorage.setItem(
+      USER_HINT_KEY,
+      JSON.stringify({
+        id: user.id,
+        username: user.username,
+        avatar_url: user.avatar_url ?? null,
+        membership: user.membership ?? null,
+        role: user.role ?? null,
+        two_factor_enabled: user.two_factor_enabled ?? null,
+      }),
+    );
+  } catch {
+    // noop
+  }
 };
 
 export const getGoogleRedirectUri = () => {
@@ -244,6 +289,7 @@ export async function getCurrentUser(): Promise<AuthUser> {
       token: latestToken,
       expiresAt: Date.now() + 15000,
     };
+    setCachedUserHint(user);
     return user;
   })().finally(() => {
     currentUserInFlight = null;

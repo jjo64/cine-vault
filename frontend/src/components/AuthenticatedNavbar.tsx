@@ -316,6 +316,14 @@ const AuthenticatedNavbar: React.FC<NavbarProps> = ({ user: initialUser }) => {
             </button>
           )}
 
+          <Link
+            to="/search"
+            className="auth-nav-icon-btn auth-nav-mobile-search-btn"
+            aria-label="Buscar"
+          >
+            <Search size={18} />
+          </Link>
+
           {user && (
             <div
               className="auth-nav-notifications-wrapper"
