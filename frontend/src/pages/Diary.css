@@ -52,8 +52,8 @@
 
 .diary-session-date-col {
   flex-shrink: 0;
-  width: 60px;
-  text-align: right;
+  width: auto;
+  text-align: left;
 }
 
 .diary-session-films {

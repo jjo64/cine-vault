@@ -353,6 +353,24 @@ export const fetchMyDiary = async (token: string | null) => {
   }
 };
 
+export type DiarySessionType = "single" | "double" | "triple" | "marathon";
+
+export type DiarySessionEntryPayload = {
+  movie_id: number;
+  media_type?: "movie" | "tv";
+  rating?: number;
+};
+
+export type DiarySessionPayload = {
+  type: DiarySessionType;
+  date: string;
+  has_order?: boolean;
+  mood?: string | null;
+  stage?: string | null;
+  note?: string | null;
+  entries: DiarySessionEntryPayload[];
+};
+
 export const addToDiary = (
   token: string | null,
   movieId: number,
@@ -367,6 +385,16 @@ export const addToDiary = (
       watched_date: watchedDate || new Date().toISOString().slice(0, 10),
       media_type: mediaType,
     },
+  });
+
+export const createDiarySession = (
+  token: string | null,
+  payload: DiarySessionPayload,
+) =>
+  apiRequest("/api/diary/sessions", {
+    token,
+    method: "POST",
+    body: payload,
   });
 
 export const removeFromDiary = (token: string | null, diaryEntryId: number) =>

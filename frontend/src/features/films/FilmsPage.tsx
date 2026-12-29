@@ -84,6 +84,7 @@ export const FilmsPage: React.FC = () => {
           title: logMovie.title,
           poster_path: logMovie.img.includes("/p/w500") ? logMovie.img.split("/p/w500")[1] : null
         } as MovieDetailApi) : null}
+        mediaType={logMovie?.mediaType === "tv" ? "tv" : "movie"}
         text={reviewLogForm.text}
         rating={reviewLogForm.rating}
         mode={reviewLogForm.mode}

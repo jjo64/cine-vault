@@ -12,7 +12,10 @@ import {
 } from "../errors/AppErrors.js"
 import { getCache, invalidateKeys, setCache } from "../lib/cache.js"
 import { diaryRepository } from "../repositories/DiaryRepository.js"
-import type { CrearEntradaDiarioDTO } from "../schemas/diary.js"
+import type {
+  CrearEntradaDiarioDTO,
+  CrearSesionDiarioDTO,
+} from "../schemas/diary.js"
 import { ensureMovieRefId } from "./movieRef.services.js"
 import { ReviewMediaType } from "@prisma/client"
 import { standardizeToMidnight } from "../utils/date.utils.js"
@@ -135,32 +138,76 @@ export const obtenerSesionesDiarioService = async (userId: number) => {
 }
 
 /**
- * Crea una sesión que contiene múltiples películas
+ * Crea una sesión que contiene una o múltiples películas en la misma fecha.
  */
-export const crearSesionDiarioService = async (userId: number, data: any) => {
-  // Asegurar que las referencias de película existen
-  const resolvedEntries = await Promise.all(
-    data.entries.map(async (entry: any) => {
+export const crearSesionDiarioService = async (
+  userId: number,
+  data: CrearSesionDiarioDTO
+) => {
+  const watchedDate = normalizarFecha(data.date)
+
+  const resolvedRaw = await Promise.all(
+    data.entries.map(async (entry) => {
       const tmdbId =
-        typeof entry === "number" ? entry : entry.tmdbId || entry.movie_id
-      const mediaType =
+        typeof entry === "number" ? entry : entry.tmdbId || entry.movie_id!
+      const mediaType: ReviewMediaType =
         typeof entry === "object"
-          ? entry.mediaType || entry.media_type || "movie"
+          ? ((entry.mediaType || entry.media_type || "movie") as ReviewMediaType)
           : "movie"
+      const rating =
+        typeof entry === "object" && entry.rating && entry.rating > 0
+          ? Number(entry.rating)
+          : null
       const movieRefId = await ensureMovieRefId(tmdbId, mediaType)
       return {
         movie_id: movieRefId,
         media_type: mediaType,
+        rating,
       }
     })
   )
 
+  const seenMovies = new Set<number>()
+  const resolvedEntries = resolvedRaw.filter((entry) => {
+    if (seenMovies.has(entry.movie_id)) return false
+    seenMovies.add(entry.movie_id)
+    return true
+  })
+
+  const inferredType =
+    data.session_type ||
+    data.type ||
+    (resolvedEntries.length >= 4
+      ? "marathon"
+      : resolvedEntries.length === 3
+        ? "triple"
+        : resolvedEntries.length === 2
+          ? "double"
+          : "single")
+
   const created = await diaryRepository.createSession(userId, {
-    ...data,
+    type: inferredType,
+    date: watchedDate,
+    has_order: data.has_order ?? inferredType !== "single",
+    note: data.note?.trim() || null,
+    mood: data.mood?.trim() || null,
+    stage: data.stage?.trim() || null,
     entries: resolvedEntries,
   })
 
-  // Limpiar cachés relevantes (feed, historial)
-  await invalidateKeys([diarioCacheKey(userId)])
+  const reviewInvalidations = resolvedEntries.flatMap((e) =>
+    e.rating
+      ? [`reviews:movie:${e.movie_id}`, movieAggregateKey(e.movie_id)]
+      : [movieAggregateKey(e.movie_id)]
+  )
+  await invalidateKeys([diarioCacheKey(userId), ...reviewInvalidations])
+
+  checkAndAwardAutomaticBadges(userId).catch((err) => {
+    console.error(
+      "[Gamificación] Error al procesar insignias post-sesión:",
+      err
+    )
+  })
+
   return created
 }

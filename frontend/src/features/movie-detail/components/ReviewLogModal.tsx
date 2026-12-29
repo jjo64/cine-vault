@@ -13,6 +13,7 @@ import "../../../pages/MovieDetail.css";
 interface ReviewLogModalProps {
   open: boolean;
   movie: MovieDetailApi | null;
+  mediaType?: "movie" | "tv";
   membership?: string | null;
   role?: string | null;
   text: string;
@@ -56,6 +57,7 @@ interface ReviewLogModalProps {
 export function ReviewLogModal({
   open,
   movie,
+  mediaType = "movie",
   membership,
   role,
   text,
@@ -134,6 +136,47 @@ export function ReviewLogModal({
           </div>
 
           <div>
+            <div className="md-modal-session-bar">
+              <span className="md-modal-session-bar-label">Formato</span>
+              {(
+                [
+                  { id: "single", label: "Individual" },
+                  { id: "double", label: "Doble función" },
+                  { id: "triple", label: "Sesión triple" },
+                  { id: "marathon", label: "Maratón" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    if (opt.id === "single") return;
+                    onClose();
+                    window.dispatchEvent(
+                      new CustomEvent("open-diary-search-modal", {
+                        detail: {
+                          sessionType: opt.id,
+                          date: seenDate,
+                          initialFilm: {
+                            id: movie.id,
+                            title: movie.title || "Sin título",
+                            poster_path: movie.poster_path ?? null,
+                            media_type: mediaType,
+                            rating,
+                          },
+                        },
+                      }),
+                    );
+                  }}
+                  className={`md-modal-session-pill ${
+                    opt.id === "single" ? "md-modal-session-pill--active" : ""
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
             <div className="md-modal-mode-tabs">
               {(["RAPIDO", "ESTANDAR", "CRITICO"] as const).map((candidate) => {
                 const blocked = candidate === "CRITICO" && !canUseCriticalMode;

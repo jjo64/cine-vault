@@ -23,6 +23,7 @@ import {
 } from "../middlewares/validation.middleware.js"
 import {
   crearEntradaDiarioSchema,
+  crearSesionDiarioSchema,
   diaryIdParamsSchema,
   diaryUserParamsSchema,
 } from "../schemas/diary.js"
@@ -104,6 +105,7 @@ router.post(
   "/sessions",
   middlewareAutenticacion,
   limitarSpikesIP,
+  validarBody(crearSesionDiarioSchema),
   manejadorAsincrono(createDiarySession)
 )
 

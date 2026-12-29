@@ -6,11 +6,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { motion } from "motion/react";
-import { ArrowLeft, Plus } from "lucide-react";
 import {
   fetchDiarySessions,
   resolveViewerId,
 } from "../services/profileServices";
+import { createSlug } from "../utils/stringUtils";
 import "./Diary.css";
 
 // ─── PALETTE ─────────────────────────────────────────────────
@@ -36,6 +36,9 @@ type SessionType = "single" | "double" | "triple" | "marathon";
 
 interface FilmEntry {
   id: number;
+  movieId?: number;
+  tmdbId?: number | null;
+  media_type?: string;
   title: string;
   year: number;
   director: string;
@@ -101,20 +104,57 @@ const SESSION_LABELS: Record<SessionType, string | null> = {
   marathon: "MARATÓN",
 };
 
-function Stars({ rating, size = 10 }: { rating: number; size?: number }) {
+function Stars({ rating, size = 15 }: { rating: number; size?: number }) {
+  const clamped = Math.max(0, Math.min(5, Number(rating) || 0));
   return (
-    <div style={{ display: "flex", gap: 2 }}>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <svg
-          key={i}
-          width={size}
-          height={size}
-          viewBox="0 0 12 12"
-          fill={i < rating ? C.gold : C.textMuted}
-        >
-          <path d="M6 1l1.3 2.6L10 4l-2 2 .5 2.8L6 7.5 3.5 8.8 4 6 2 4l2.7-.4z" />
-        </svg>
-      ))}
+    <div style={{ display: "inline-flex", gap: 3, alignItems: "center" }}>
+      {Array.from({ length: 5 }).map((_, i) => {
+        const fillRatio = Math.max(0, Math.min(1, clamped - i));
+        return (
+          <span
+            key={i}
+            style={{
+              position: "relative",
+              display: "inline-block",
+              width: size,
+              height: size,
+              flexShrink: 0,
+            }}
+          >
+            <svg
+              width={size}
+              height={size}
+              viewBox="0 0 12 12"
+              fill={C.textMuted}
+              style={{ display: "block" }}
+            >
+              <path d="M6 1l1.3 2.6L10 4l-2 2 .5 2.8L6 7.5 3.5 8.8 4 6 2 4l2.7-.4z" />
+            </svg>
+            {fillRatio > 0 && (
+              <span
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: `${fillRatio * 100}%`,
+                  height: "100%",
+                  overflow: "hidden",
+                }}
+              >
+                <svg
+                  width={size}
+                  height={size}
+                  viewBox="0 0 12 12"
+                  fill={C.gold}
+                  style={{ display: "block", minWidth: size }}
+                >
+                  <path d="M6 1l1.3 2.6L10 4l-2 2 .5 2.8L6 7.5 3.5 8.8 4 6 2 4l2.7-.4z" />
+                </svg>
+              </span>
+            )}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -248,11 +288,11 @@ function SessionCard({
           <div
             className="diary-session-date-col"
             style={{
-              fontSize: 11,
+              fontSize: 12,
               color: C.textSoft,
               fontFamily: SANS,
-              marginBottom: 12,
-              letterSpacing: "0.1em",
+              marginBottom: 10,
+              letterSpacing: "0.08em",
             }}
           >
             {session.date}
@@ -262,40 +302,69 @@ function SessionCard({
           <div
             style={{
               fontFamily: SERIF,
-              fontSize: 18,
+              fontSize: "clamp(20px, 2.2vw, 25px)",
               color: C.text,
-              lineHeight: 1.4,
-              marginBottom: 8,
+              lineHeight: 1.3,
+              marginBottom: 10,
             }}
           >
-            {session.films.map((f, i) => (
-              <span key={f.id}>
-                {f.title}
-                {i < session.films.length - 1 && (
-                  <span style={{ color: C.textMuted, margin: "0 6px" }}>·</span>
-                )}
-              </span>
-            ))}
+            {session.films.map((f, i) => {
+              const targetId = f.tmdbId || f.movieId || f.id;
+              const prefix = f.media_type === "tv" ? "tv" : "movie";
+              const href = `/${prefix}/${targetId}-${createSlug(f.title)}`;
+              return (
+                <span key={f.id}>
+                  <Link
+                    to={href}
+                    style={{ color: "inherit", textDecoration: "none" }}
+                  >
+                    {f.title}
+                  </Link>
+                  {i < session.films.length - 1 && (
+                    <span style={{ color: C.textMuted, margin: "0 8px" }}>·</span>
+                  )}
+                </span>
+              );
+            })}
           </div>
 
           {/* Per-film ratings */}
-          <div className="diary-session-films" style={{ marginBottom: 12 }}>
+          <div className="diary-session-films" style={{ marginBottom: 14 }}>
             {session.films.map((f) => (
               <div
                 key={f.id}
-                style={{ display: "flex", alignItems: "center", gap: 6 }}
+                style={{ display: "flex", alignItems: "center", gap: 8 }}
               >
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: C.textSoft,
-                    fontFamily: SANS,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {f.title.length > 14 ? f.title.slice(0, 14) + "…" : f.title}
-                </span>
-                <Stars rating={f.rating} size={9} />
+                {session.films.length > 1 && (
+                  <span
+                    style={{
+                      fontSize: 13,
+                      color: C.textSoft,
+                      fontFamily: SANS,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {f.title.length > 22 ? f.title.slice(0, 22) + "…" : f.title}
+                  </span>
+                )}
+                <Stars
+                  rating={f.rating}
+                  size={session.films.length > 1 ? 14 : 16}
+                />
+                {f.rating > 0 && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: C.accent,
+                      fontFamily: SANS,
+                      letterSpacing: "0.04em",
+                    }}
+                  >
+                    {Number.isInteger(f.rating)
+                      ? f.rating.toFixed(0)
+                      : f.rating.toFixed(1)}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -306,15 +375,15 @@ function SessionCard({
               style={{
                 display: "flex",
                 gap: 8,
-                marginBottom: 12,
+                marginBottom: 14,
                 flexWrap: "wrap",
               }}
             >
               {session.mood && (
                 <span
                   style={{
-                    fontSize: 10,
-                    padding: "3px 10px",
+                    fontSize: 11,
+                    padding: "4px 12px",
                     border: `1px solid rgba(212,175,122,0.3)`,
                     color: C.accent,
                     fontFamily: SANS,
@@ -327,8 +396,8 @@ function SessionCard({
               {session.stage && (
                 <span
                   style={{
-                    fontSize: 10,
-                    padding: "3px 10px",
+                    fontSize: 11,
+                    padding: "4px 12px",
                     border: `1px solid ${C.border}`,
                     color: C.textSoft,
                     fontFamily: SANS,
@@ -340,10 +409,10 @@ function SessionCard({
               {session.hasOrder && (
                 <span
                   style={{
-                    fontSize: 10,
-                    padding: "3px 10px",
+                    fontSize: 11,
+                    padding: "4px 12px",
                     border: `1px solid ${C.border}`,
-                    color: C.textMuted,
+                    color: C.textSoft,
                     fontFamily: SANS,
                   }}
                 >
@@ -359,9 +428,9 @@ function SessionCard({
               style={{
                 fontFamily: SERIF,
                 fontStyle: "italic",
-                fontSize: 15,
+                fontSize: 17,
                 color: C.textSoft,
-                lineHeight: 1.7,
+                lineHeight: 1.65,
               }}
             >
               "{session.note}"
@@ -412,6 +481,7 @@ export function Diary() {
                 year: "numeric",
                 month: "long",
                 day: "numeric",
+                timeZone: "UTC",
               }),
             })),
           );
@@ -440,71 +510,15 @@ export function Diary() {
       style={{
         background: C.bg,
         minHeight: "100vh",
+        paddingTop: "var(--nav-height, 64px)",
         color: C.text,
         fontFamily: SANS,
       }}
     >
       <GrainOverlay />
 
-      {/* Navbar */}
-      <nav
-        className="diary-navbar"
-        style={{ borderBottom: `1px solid ${C.border}`, gap: 20 }}
-      >
-        <Link
-          to="/profile"
-          style={{
-            color: C.textSoft,
-            textDecoration: "none",
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 11,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            fontFamily: SANS,
-          }}
-        >
-          <ArrowLeft size={13} /> Perfil
-        </Link>
-        <div
-          style={{
-            flex: 1,
-            textAlign: "center",
-            fontFamily: SERIF,
-            fontSize: 18,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: C.text,
-          }}
-        >
-          Cine<span style={{ color: C.accent }}>Vault</span>
-        </div>
-        <div>
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent("open-diary-search-modal"))}
-            style={{
-              background: C.accent,
-              border: "none",
-              color: C.bg,
-              padding: "7px 14px",
-              fontFamily: SANS,
-              fontSize: 10,
-              letterSpacing: "0.14em",
-              textTransform: "uppercase",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              gap: 5,
-            }}
-          >
-            <Plus size={11} /> Nueva entrada
-          </button>
-        </div>
-      </nav>
-
       {/* Header */}
-      <div className="diary-main" style={{ paddingTop: 56 }}>
+      <div className="diary-main" style={{ paddingTop: 40, paddingBottom: 24 }}>
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
@@ -537,7 +551,7 @@ export function Diary() {
           <div
             style={{
               fontSize: 13,
-              color: C.textMuted,
+              color: C.textSoft,
               fontFamily: SANS,
               lineHeight: 1.7,
               maxWidth: 560,
@@ -555,37 +569,76 @@ export function Diary() {
         className="diary-main"
         style={{
           paddingTop: 0,
+          paddingBottom: 0,
           borderBottom: `1px solid ${C.border}`,
-          marginBottom: 40,
+          marginBottom: 28,
         }}
       >
-        <div style={{ display: "flex", gap: 0 }}>
-          {filters.map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              style={{
-                padding: "12px 18px",
-                background: "none",
-                border: "none",
-                borderBottom:
-                  filter === f
-                    ? `2px solid ${C.accent}`
-                    : "2px solid transparent",
-                color: filter === f ? C.text : C.textSoft,
-                fontFamily: SANS,
-                fontSize: 10,
-                letterSpacing: "0.16em",
-                textTransform: "uppercase",
-                cursor: "pointer",
-                marginBottom: -1,
-                transition: "all 0.2s",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {filterLabels[f]}
-            </button>
-          ))}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", gap: 0, overflowX: "auto", scrollbarWidth: "none" }}>
+            {filters.map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                style={{
+                  padding: "12px 18px",
+                  background: "none",
+                  border: "none",
+                  borderBottom:
+                    filter === f
+                      ? `2px solid ${C.accent}`
+                      : "2px solid transparent",
+                  color: filter === f ? C.text : C.textSoft,
+                  fontFamily: SANS,
+                  fontSize: 10,
+                  letterSpacing: "0.16em",
+                  textTransform: "uppercase",
+                  cursor: "pointer",
+                  marginBottom: -1,
+                  transition: "all 0.2s",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {filterLabels[f]}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("open-diary-search-modal", {
+                  detail: {
+                    sessionType: filter !== "TODO" ? filter : "single",
+                  },
+                }),
+              )
+            }
+            style={{
+              padding: "8px 14px",
+              marginBottom: 8,
+              background: C.accentGlow,
+              border: `1px solid ${C.accentDim}`,
+              color: C.accent,
+              fontFamily: SANS,
+              fontSize: 10,
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            + Registrar
+          </button>
         </div>
       </div>
 
@@ -599,29 +652,6 @@ export function Diary() {
           gap: 16,
         }}
       >
-        {/* Demo label */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 12,
-            marginBottom: 8,
-          }}
-        >
-          <div style={{ flex: 1, height: 1, background: C.border }} />
-          <span
-            style={{
-              fontSize: 9,
-              letterSpacing: "0.25em",
-              textTransform: "uppercase",
-              color: C.textMuted,
-              fontFamily: SANS,
-            }}
-          >
-            Log de Visionado
-          </span>
-          <div style={{ flex: 1, height: 1, background: C.border }} />
-        </div>
         {loading && (
           <div
             style={{
@@ -639,10 +669,12 @@ export function Diary() {
 
         {!loading &&
           filtered.map((session, i) => {
+            const curDate = new Date(session.dateISO);
+            const prevDate = i > 0 ? new Date(filtered[i - 1].dateISO) : null;
             const isNewMonth =
-              i > 0 &&
-              new Date(session.dateISO).getMonth() !==
-                new Date(filtered[i - 1].dateISO).getMonth();
+              prevDate === null ||
+              curDate.getUTCMonth() !== prevDate.getUTCMonth() ||
+              curDate.getUTCFullYear() !== prevDate.getUTCFullYear();
             return (
               <div key={session.id}>
                 {isNewMonth && (
@@ -651,22 +683,23 @@ export function Diary() {
                       display: "flex",
                       alignItems: "center",
                       gap: 12,
-                      margin: "24px 0 8px",
+                      margin: i === 0 ? "0 0 12px" : "24px 0 12px",
                     }}
                   >
                     <div style={{ flex: 1, height: 1, background: C.border }} />
                     <span
                       style={{
-                        fontSize: 9,
-                        letterSpacing: "0.25em",
+                        fontSize: 10,
+                        letterSpacing: "0.24em",
                         textTransform: "uppercase",
-                        color: C.textMuted,
+                        color: C.textSoft,
                         fontFamily: SANS,
                       }}
                     >
-                      {new Date(session.dateISO).toLocaleString("es-AR", {
+                      {curDate.toLocaleString("es-AR", {
                         month: "long",
                         year: "numeric",
+                        timeZone: "UTC",
                       })}
                     </span>
                     <div style={{ flex: 1, height: 1, background: C.border }} />

@@ -333,3 +333,265 @@
   text-transform: uppercase;
   padding: 8px 0;
 }
+
+/* Selector de tipo de sesión (ReviewLogModal & GlobalDiaryModal) */
+.md-modal-session-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--md-border);
+}
+
+.md-modal-session-bar-label {
+  font-family: var(--md-font-sans);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--md-text-soft);
+  margin-right: 4px;
+}
+
+.md-modal-session-pill {
+  padding: 5px 10px;
+  font-family: var(--md-font-sans);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--md-border);
+  color: var(--md-text-soft);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.md-modal-session-pill:hover {
+  border-color: var(--md-accent-dim);
+  color: var(--md-text);
+}
+
+.md-modal-session-pill--active {
+  border-color: var(--md-accent-dim);
+  background: var(--md-accent-glow);
+  color: var(--md-accent);
+}
+
+/* Compositor de sesiones múltiples (Doble función / Sesión triple / Maratón) */
+.md-session-body {
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 18px;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.md-session-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.md-session-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.md-session-count-badge {
+  font-family: var(--md-font-sans);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--md-accent);
+  border: 1px solid var(--md-accent-dim);
+  background: var(--md-accent-glow);
+  padding: 3px 8px;
+}
+
+.md-session-film-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.md-session-film-card {
+  display: grid;
+  grid-template-columns: auto 42px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--md-border);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 4px;
+}
+
+.md-session-order-badge {
+  font-family: var(--md-font-sans);
+  font-size: 11px;
+  color: var(--md-accent);
+  min-width: 22px;
+  text-align: center;
+}
+
+.md-session-film-poster {
+  width: 42px;
+  height: 63px;
+  background: var(--md-elevated);
+  border: 1px solid var(--md-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.md-session-film-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.md-session-film-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-session-film-title {
+  font-family: var(--md-font-serif);
+  font-size: 16px;
+  color: var(--md-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-session-film-meta {
+  font-family: var(--md-font-sans);
+  font-size: 10px;
+  color: var(--md-text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.md-session-film-stars .md-star-rating-container {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.md-session-film-stars .md-star-item {
+  width: 18px;
+  height: 18px;
+}
+
+.md-session-film-stars .md-star-base,
+.md-session-film-stars .md-star-fill {
+  font-size: 16px;
+}
+
+.md-session-film-stars .md-star-label {
+  font-size: 10px;
+}
+
+.md-session-film-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-session-icon-btn {
+  width: 26px;
+  height: 24px;
+  border: 1px solid var(--md-border);
+  background: transparent;
+  color: var(--md-text-soft);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.15s ease;
+}
+
+.md-session-icon-btn:hover:not(:disabled) {
+  border-color: var(--md-accent-dim);
+  color: var(--md-accent);
+}
+
+.md-session-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.md-session-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.md-session-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--md-border);
+  background: transparent;
+  color: var(--md-text-soft);
+  font-family: var(--md-font-sans);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.md-session-chip:hover {
+  border-color: var(--md-accent-dim);
+  color: var(--md-text);
+}
+
+.md-session-chip--active {
+  border-color: var(--md-accent-dim);
+  background: var(--md-accent-glow);
+  color: var(--md-accent);
+}
+
+.md-session-complete-note {
+  padding: 10px 12px;
+  border: 1px dashed var(--md-accent-dim);
+  background: rgba(212, 175, 122, 0.05);
+  color: var(--md-text-soft);
+  font-family: var(--md-font-sans);
+  font-size: 11px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.md-session-upgrade-link {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--md-accent);
+  font-family: var(--md-font-sans);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (max-width: 680px) {
+  .md-modal-body {
+    grid-template-columns: 1fr;
+  }
+  .md-session-body {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .md-session-film-card {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  .md-session-order-badge {
+    display: none;
+  }
+}
