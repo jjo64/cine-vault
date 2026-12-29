@@ -67,15 +67,46 @@ export function ProfileHero({ onToggleFollow }: ProfileHeroProps) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, ease: "easeOut", delay: 0.1 }}
         >
-          <div className={styles.avatarWrapperContainer}>
-            <div className={styles.avatarWrapper}>
-              <Img
-                src={profileHeader.avatarUrl}
-                alt={profileHeader.displayName}
-                className={styles.avatarImg}
-              />
+          <div className={styles.heroTopRow}>
+            <div className={styles.avatarWrapperContainer}>
+              <div className={styles.avatarWrapper}>
+                <Img
+                  src={profileHeader.avatarUrl}
+                  alt={profileHeader.displayName}
+                  className={styles.avatarImg}
+                />
+              </div>
+              <div className={styles.activeDot} />
             </div>
-            <div className={styles.activeDot} />
+
+            <div className={styles.mobileSocialStats}>
+              <button
+                onClick={() =>
+                  setOpenList(openList === "following" ? null : "following")
+                }
+                className={`${styles.statItem} ${styles.interactiveStat}`}
+              >
+                <span className={styles.statNum}>
+                  {stats.following}
+                </span>
+                <span className={styles.statLabel}>
+                  following
+                </span>
+              </button>
+              <button
+                onClick={() =>
+                  setOpenList(openList === "followers" ? null : "followers")
+                }
+                className={`${styles.statItem} ${styles.interactiveStat}`}
+              >
+                <span className={styles.statNum}>
+                  {stats.followers}
+                </span>
+                <span className={styles.statLabel}>
+                  followers
+                </span>
+              </button>
+            </div>
           </div>
 
           <div className={styles.profileInfo}>
@@ -159,7 +190,7 @@ export function ProfileHero({ onToggleFollow }: ProfileHeroProps) {
               onClick={() =>
                 setOpenList(openList === "following" ? null : "following")
               }
-              className={`${styles.statItem} ${styles.interactiveStat}`}
+              className={`${styles.statItem} ${styles.interactiveStat} ${styles.desktopOnlyStat}`}
             >
               <span className={styles.statNum}>
                 {stats.following}
@@ -172,7 +203,7 @@ export function ProfileHero({ onToggleFollow }: ProfileHeroProps) {
               onClick={() =>
                 setOpenList(openList === "followers" ? null : "followers")
               }
-              className={`${styles.statItem} ${styles.interactiveStat}`}
+              className={`${styles.statItem} ${styles.interactiveStat} ${styles.desktopOnlyStat}`}
             >
               <span className={styles.statNum}>
                 {stats.followers}

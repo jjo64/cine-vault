@@ -367,6 +367,14 @@
     height: 56px;
   }
 
+  .auth-nav-actions {
+    gap: 10px;
+  }
+
+  .auth-nav-profile {
+    display: none;
+  }
+
   .auth-nav-diary-btn {
     display: none;
   }

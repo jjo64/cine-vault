@@ -63,6 +63,14 @@
   z-index: 10;
 }
 
+.heroTopRow {
+  display: contents;
+}
+
+.mobileSocialStats {
+  display: none;
+}
+
 .avatarWrapperContainer {
   position: relative;
   flex-shrink: 0;
@@ -431,18 +439,43 @@
 
 @media (max-width: 768px) {
   .hero {
-    min-height: 620px;
+    min-height: auto;
     height: auto;
   }
 
   .heroContent {
     flex-direction: column;
     align-items: flex-start;
-    padding: 0 16px 24px;
+    padding: 20px 16px 24px;
     gap: 16px;
     position: relative;
     box-sizing: border-box;
     width: 100%;
+  }
+
+  .heroTopRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 16px;
+  }
+
+  .mobileSocialStats {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 24px;
+    flex: 1;
+  }
+
+  .mobileSocialStats .statItem {
+    min-width: auto;
+    flex: 0 0 auto;
+  }
+
+  .desktopOnlyStat {
+    display: none;
   }
 
   .avatarWrapper {
@@ -450,20 +483,33 @@
     height: 80px;
   }
 
+  .profileInfo {
+    width: 100%;
+  }
+
   .displayName {
     font-size: 34px;
   }
 
   .statsWrapper {
-    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
     align-self: stretch;
     width: 100%;
-    justify-content: space-between;
+    padding: 12px 4px;
+    background: rgba(17, 17, 17, 0.72);
+    border: 1px solid var(--color-border);
+    box-sizing: border-box;
   }
 
   .statItem {
-    min-width: 56px;
-    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  .statsWrapper .statItem + .statItem:not(.desktopOnlyStat) {
+    border-left: 1px solid var(--color-border);
   }
 
   .statNum {
@@ -472,31 +518,69 @@
 
   .statLabel {
     font-size: 9px;
+    letter-spacing: 0.16em;
   }
 
   .actionButtons {
     display: flex;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     width: 100%;
-    margin-top: 8px;
+    margin-top: 14px;
   }
 
   .btnPrimary,
   .btnSecondary {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     min-height: var(--touch-target, 44px);
+    padding: 0 12px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
     justify-content: center;
   }
 
   .btnSettings {
+    flex: 0 0 var(--touch-target, 44px);
+    width: var(--touch-target, 44px);
     min-width: var(--touch-target, 44px);
     min-height: var(--touch-target, 44px);
+    padding: 0;
   }
 
   .followBtn {
     flex: 1;
     min-height: var(--touch-target, 44px);
     justify-content: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .avatarWrapper {
+    width: 72px;
+    height: 72px;
+  }
+
+  .mobileSocialStats {
+    gap: 16px;
+  }
+
+  .actionButtons {
+    gap: 6px;
+  }
+
+  .btnPrimary,
+  .btnSecondary {
+    padding: 0 8px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    gap: 5px;
+  }
+
+  .btnSettings {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
   }
 }
