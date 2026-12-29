@@ -42,6 +42,8 @@ let refreshInFlight: Promise<string | null> | null = null;
 let volatileAccessToken: string | null = null;
 let refreshBlockedUntil = 0;
 let lastAuthEventState: boolean | null = null;
+let currentUserInFlight: Promise<AuthUser> | null = null;
+let cachedCurrentUser: { user: AuthUser; token: string; expiresAt: number } | null = null;
 
 export const notifyAuthStateChanged = (authenticated: boolean) => {
   if (lastAuthEventState === authenticated) return;
@@ -75,6 +77,8 @@ export const getStoredAccessToken = () => {
 
 export const setStoredAccessToken = (token: string) => {
   volatileAccessToken = token;
+  cachedCurrentUser = null;
+  currentUserInFlight = null;
   if (!IS_COOKIE_ONLY_MODE) {
     localStorage.setItem(ACCESS_TOKEN_KEY, token);
   }
@@ -82,6 +86,8 @@ export const setStoredAccessToken = (token: string) => {
 
 export const clearStoredAccessToken = () => {
   volatileAccessToken = null;
+  cachedCurrentUser = null;
+  currentUserInFlight = null;
   localStorage.removeItem(ACCESS_TOKEN_KEY);
 };
 
@@ -205,20 +211,45 @@ export async function getCurrentUser(): Promise<AuthUser> {
     throw new Error("Usuario no autorizado");
   }
 
-  // Important: user presence checks should not silently refresh a logged-out session.
-  const res = await authorizedFetch(
-    "/api/auth/verify",
-    {},
-    {
-      allowRefreshWithoutToken: false,
-    },
-  );
-
-  if (!res.ok) {
-    throw new Error("Usuario no autorizado");
+  if (
+    cachedCurrentUser &&
+    cachedCurrentUser.token === token &&
+    Date.now() < cachedCurrentUser.expiresAt
+  ) {
+    return cachedCurrentUser.user;
   }
 
-  return await res.json();
+  if (currentUserInFlight) {
+    return currentUserInFlight;
+  }
+
+  currentUserInFlight = (async () => {
+    // Important: user presence checks should not silently refresh a logged-out session.
+    const res = await authorizedFetch(
+      "/api/auth/verify",
+      {},
+      {
+        allowRefreshWithoutToken: false,
+      },
+    );
+
+    if (!res.ok) {
+      throw new Error("Usuario no autorizado");
+    }
+
+    const user = (await res.json()) as AuthUser;
+    const latestToken = getStoredAccessToken() || token;
+    cachedCurrentUser = {
+      user,
+      token: latestToken,
+      expiresAt: Date.now() + 15000,
+    };
+    return user;
+  })().finally(() => {
+    currentUserInFlight = null;
+  });
+
+  return currentUserInFlight;
 }
 
 export async function logoutCurrentUser() {

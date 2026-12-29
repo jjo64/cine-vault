@@ -32,49 +32,55 @@ export const obtenerUsuarios = async (req: Request, res: Response) => {
   res.json(usuarios)
 }
 
+const resolveOptionalViewerId = (req: Request): number | null => {
+  const authHeader = req.headers["authorization"]
+  const token = authHeader && authHeader.split(" ")[1]
+  if (!token) return null
+
+  try {
+    const payload = jwt.verify(
+      token,
+      process.env.JWT_SECRET!
+    ) as PayloadAcceso
+    if (
+      payload &&
+      typeof payload.user_id === "number" &&
+      payload.two_factor_pending !== true &&
+      (!payload.token_type || payload.token_type === "access")
+    ) {
+      return payload.user_id
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
 /**
  * Recupera el perfil de un usuario por su ID, resolviendo opcionalmente el estado
  * de seguimiento si el espectador está autenticado.
  */
 export const obtenerUsuarioPorId = async (req: Request, res: Response) => {
   const { id } = req.params as unknown as IdParam
-  const authHeader = req.headers["authorization"]
-  const token = authHeader && authHeader.split(" ")[1]
-  let viewerId: number | null = null
-
-  // Resolución de identidad opcional para chequeo de seguimiento
-  if (token) {
-    try {
-      const payload = jwt.verify(
-        token,
-        process.env.JWT_SECRET!
-      ) as PayloadAcceso
-      if (
-        payload &&
-        typeof payload.user_id === "number" &&
-        payload.two_factor_pending !== true &&
-        (!payload.token_type || payload.token_type === "access")
-      ) {
-        viewerId = payload.user_id
-      }
-    } catch {
-      viewerId = null
-    }
-  }
-
+  const viewerId = resolveOptionalViewerId(req)
   const perfil = await userService.obtenerUsuarioPorIdService(id, viewerId)
   res.json(perfil)
 }
 
 /**
- * Localiza a un usuario mediante su nombre de usuario único.
+ * Localiza a un usuario mediante su nombre de usuario único, incluyendo
+ * opcionalmente el estado de seguimiento para evitar peticiones duplicadas.
  */
 export const obtenerUsuarioPorUsername = async (
   req: Request,
   res: Response
 ) => {
   const { username } = req.params as unknown as UsernameParam
-  const perfil = await userService.obtenerUsuarioPorUsernameService(username)
+  const viewerId = resolveOptionalViewerId(req)
+  const perfil = await userService.obtenerUsuarioPorUsernameService(
+    username,
+    viewerId
+  )
   res.json(perfil)
 }
 

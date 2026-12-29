@@ -35,6 +35,8 @@ import {
   ensureMovieRefId,
   findMovieRefIdByCandidate,
 } from "./movieRef.services.js"
+import { getOSet } from "../config/redis.js"
+import { consultarTMDB } from "../helpers/fetchTMDB.js"
 import { normalizeReviewPayload, MovieAggregate } from "../lib/reviews.utils.js"
 
 // --- Constantes de Caché ---
@@ -128,15 +130,110 @@ const buildMovieAggregate = async (
 
 // --- Servicios de Reseñas ---
 
+type ReviewMovieSummary = {
+  title: string
+  poster_path: string | null
+  director: string
+  year: number | null
+  media_type: "movie" | "tv"
+}
+
 /**
- * Recupera todas las reseñas publicadas por un usuario específico.
+ * Recupera todas las reseñas publicadas por un usuario específico,
+ * hidratando metadatos básicos desde caché/TMDB para evitar peticiones N+1 en el cliente.
  */
 export const obtenerResenasPorUsuarioService = async (userId: number) => {
   const rows = await reviewsRepository.findByUserId(userId)
-  return rows.map((row) => ({
-    ...row,
-    tmdb_id: row.movies_ref?.tmdb_id ?? null,
-  }))
+
+  const uniqueTargets = new Map<string, { tmdbId: number; mediaType: "movie" | "tv" }>()
+  for (const row of rows) {
+    const typedRow = row as typeof row & {
+      media_type?: string | null
+      movies_ref?: { tmdb_id?: number | null; media_type?: string | null } | null
+    }
+    const tmdbId = typedRow.movies_ref?.tmdb_id ?? null
+    if (!tmdbId) continue
+    const mediaType: "movie" | "tv" =
+      typedRow.media_type === "tv" || typedRow.movies_ref?.media_type === "tv"
+        ? "tv"
+        : "movie"
+    const key = `${mediaType}:${tmdbId}`
+    if (!uniqueTargets.has(key) && uniqueTargets.size < 30) {
+      uniqueTargets.set(key, { tmdbId, mediaType })
+    }
+  }
+
+  const summaryMap = new Map<string, ReviewMovieSummary | null>()
+  if (uniqueTargets.size > 0) {
+    await Promise.allSettled(
+      Array.from(uniqueTargets.entries()).map(async ([key, target]) => {
+        try {
+          const summary = await getOSet<ReviewMovieSummary | null>(
+            `tmdb:summary:${target.mediaType}:${target.tmdbId}`,
+            async () => {
+              try {
+                const data = (await consultarTMDB(
+                  `${target.mediaType}/${target.tmdbId}`,
+                  { append_to_response: "credits" }
+                )) as {
+                  title?: string
+                  name?: string
+                  poster_path?: string | null
+                  release_date?: string
+                  first_air_date?: string
+                  credits?: { crew?: Array<{ job?: string; name?: string }> }
+                  created_by?: Array<{ name?: string }>
+                }
+                const director =
+                  target.mediaType === "tv"
+                    ? data.created_by?.[0]?.name ||
+                      data.credits?.crew?.find(
+                        (p) => p.job === "Director" || p.job === "Creator"
+                      )?.name ||
+                      "Desconocido"
+                    : data.credits?.crew?.find((p) => p.job === "Director")
+                        ?.name || "Desconocido"
+                const dateStr = data.release_date || data.first_air_date
+                const year = dateStr ? parseInt(dateStr.split("-")[0], 10) : null
+                return {
+                  title: data.title || data.name || `Título ${target.tmdbId}`,
+                  poster_path: data.poster_path ?? null,
+                  director,
+                  year: Number.isFinite(year) ? year : null,
+                  media_type: target.mediaType,
+                }
+              } catch {
+                return null
+              }
+            },
+            86400
+          )
+          summaryMap.set(key, summary)
+        } catch {
+          summaryMap.set(key, null)
+        }
+      })
+    )
+  }
+
+  return rows.map((row) => {
+    const typedRow = row as typeof row & {
+      media_type?: string | null
+      movies_ref?: { tmdb_id?: number | null; media_type?: string | null } | null
+    }
+    const tmdbId = typedRow.movies_ref?.tmdb_id ?? null
+    const mediaType: "movie" | "tv" =
+      typedRow.media_type === "tv" || typedRow.movies_ref?.media_type === "tv"
+        ? "tv"
+        : "movie"
+    const key = tmdbId ? `${mediaType}:${tmdbId}` : null
+    return {
+      ...row,
+      tmdb_id: tmdbId,
+      media_type: mediaType,
+      movie_info: key ? (summaryMap.get(key) ?? null) : null,
+    }
+  })
 }
 
 /**

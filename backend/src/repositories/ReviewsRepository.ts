@@ -49,6 +49,7 @@ const REVIEW_SELECT_BASE = {
   movies_ref: {
     select: {
       tmdb_id: true,
+      media_type: true,
     },
   },
   users: {
@@ -76,7 +77,7 @@ const REVIEW_THREAD_SELECT_BASE = {
     select: { id: true, username: true, avatar_url: true },
   },
   movies_ref: {
-    select: { id: true, tmdb_id: true, slug: true },
+    select: { id: true, tmdb_id: true, slug: true, media_type: true },
   },
   review_comments: {
     orderBy: { created_at: "asc" as const },

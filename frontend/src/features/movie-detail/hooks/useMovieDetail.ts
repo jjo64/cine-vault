@@ -18,7 +18,6 @@ import {
   type MovieDetailApi,
   fetchMyWatchlist,
   fetchSimilarMovies,
-  fetchUserById,
   likeReview,
   removeFromFavorites,
   removeFromWatchlist,
@@ -37,6 +36,7 @@ import {
   getStoredAccessToken,
 } from "../../../services/authServices";
 import { notify } from "../../../lib/notify";
+import { fetchUserCached } from "../../../lib/metaCache";
 import type { AppReview, Viewer, SimilarFilm } from "../types";
 import {
   parseMovieId,
@@ -160,28 +160,34 @@ export function useMovieDetail() {
               })),
           );
 
-          // Full reviews data
-          const uniqueUserIds = [
+          // Full reviews data (reutiliza review.users incluido por el backend antes de consultar red)
+          const embeddedUsers = new Map<
+            number,
+            { username: string; avatarUrl: string | null }
+          >();
+          for (const review of movieReviews) {
+            if (review.users?.username) {
+              embeddedUsers.set(review.user_id, {
+                username: review.users.username,
+                avatarUrl: review.users.avatar_url ?? null,
+              });
+            }
+          }
+          const missingUserIds = [
             ...new Set(movieReviews.map((r) => r.user_id)),
-          ];
-          const [userPairs, commentsPairs] = await Promise.all([
+          ].filter((id) => !embeddedUsers.has(id));
+
+          const [fetchedUserPairs, commentsPairs] = await Promise.all([
             Promise.all(
-              uniqueUserIds.map(async (id) => {
-                try {
-                  const user = await fetchUserById(id);
-                  return [
-                    id,
-                    {
-                      username: user.username ?? `Usuario ${id}`,
-                      avatarUrl: user.avatar_url ?? null,
-                    },
-                  ] as const;
-                } catch {
-                  return [
-                    id,
-                    { username: `Usuario ${id}`, avatarUrl: null },
-                  ] as const;
-                }
+              missingUserIds.map(async (id) => {
+                const user = await fetchUserCached(id);
+                return [
+                  id,
+                  {
+                    username: user?.username ?? `Usuario ${id}`,
+                    avatarUrl: user?.avatar_url ?? null,
+                  },
+                ] as const;
               }),
             ),
             Promise.all(
@@ -195,6 +201,10 @@ export function useMovieDetail() {
               }),
             ),
           ]);
+          const userPairs = [
+            ...Array.from(embeddedUsers.entries()),
+            ...fetchedUserPairs,
+          ];
 
           if (!alive) return;
           const userMeta = Object.fromEntries(userPairs);

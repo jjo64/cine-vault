@@ -9,7 +9,6 @@ import {
   fetchPublicCinematicSignature,
   fetchPublicCuratedGallery,
   fetchReviews,
-  fetchUserProfile,
   fetchUserProfileByUsername,
   fetchUserBadges,
   fetchWatchlist,
@@ -18,6 +17,7 @@ import {
 } from "../../../services/profileServices";
 import { getMyLists } from "../../../services/listsServices";
 import { IMG } from "../constants";
+import { fetchMovieMetaCached } from "../../../lib/metaCache";
 import type {
   EnrichedMovie,
   RecentlyWatchedItem,
@@ -32,8 +32,6 @@ import type {
   RichDiaryEntry,
   RichWatchlistEntry,
 } from "../types";
-
-import { API_URL } from "../../../lib/apiConfig";
 
 const moviePoster = (path?: string | null, size: "w300" | "w500" = "w300") =>
   path ? `https://image.tmdb.org/t/p/${size}${path}` : IMG.grain;
@@ -130,64 +128,24 @@ async function fetchMovieMetaMap(
 
   if (normalized.length === 0) return map;
 
-  const batch = normalized.slice(0, 40);
+  const batch = normalized.slice(0, 24);
 
   const entries = await Promise.allSettled(
     batch.map(async ([movieId, target]) => {
       const tmdbId = target.tmdbId as number;
-      const endpoint =
-        target.mediaType === "tv"
-          ? `${API_URL}/api/search/tv/${tmdbId}`
-          : `${API_URL}/api/movies/${tmdbId}`;
+      const cached = await fetchMovieMetaCached(tmdbId, target.mediaType);
+      if (!cached) throw new Error("No se pudo obtener película");
 
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error("No se pudo obtener película");
-      const data = await res.json();
-      const creditsCrew = data.credits?.crew || [];
-      const creatorName = data.created_by?.[0]?.name || "Desconocido";
-      const director =
-        target.mediaType === "tv"
-          ? creatorName ||
-            creditsCrew.find(
-              (person: { job?: string; name?: string }) =>
-                person.job === "Director" || person.job === "Creator",
-            )?.name ||
-            "Desconocido"
-          : creditsCrew.find(
-              (person: { job?: string; name?: string }) =>
-                person.job === "Director",
-            )?.name || "Desconocido";
-      const year =
-        target.mediaType === "tv"
-          ? data.first_air_date
-            ? Number(String(data.first_air_date).split("-")[0])
-            : null
-          : data.release_date
-            ? Number(String(data.release_date).split("-")[0])
-            : null;
-      const runtimeMinutes =
-        target.mediaType === "tv"
-          ? Array.isArray(data.episode_run_time) &&
-            typeof data.episode_run_time[0] === "number"
-            ? data.episode_run_time[0]
-            : null
-          : typeof data.runtime === "number"
-            ? data.runtime
-            : null;
-      const primaryGenre =
-        Array.isArray(data.genres) && data.genres.length > 0
-          ? (data.genres[0]?.name ?? null)
-          : null;
       const meta: EnrichedMovie = {
         movieId,
         tmdbId,
-        title: data.title || data.name || `Título ${tmdbId}`,
-        year,
-        director,
-        posterUrl: moviePoster(data.poster_path, "w500"),
-        runtimeMinutes,
-        primaryGenre,
-        mediaType: target.mediaType,
+        title: cached.title,
+        year: cached.year,
+        director: cached.director,
+        posterUrl: moviePoster(cached.posterPath, "w500"),
+        runtimeMinutes: cached.runtimeMinutes,
+        primaryGenre: cached.primaryGenre,
+        mediaType: cached.mediaType,
       };
       return [movieId, meta] as const;
     }),
@@ -248,6 +206,7 @@ export function useProfileData(usernameParam?: string) {
 
         const profileData = await fetchUserProfileByUsername(
           normalizedTargetUsername,
+          token,
         );
 
         if (!active) return;
@@ -283,8 +242,8 @@ export function useProfileData(usernameParam?: string) {
           ? fetchDiary(resolvedViewerId!, token, true).catch(() => ({ diary: [] as RichDiaryEntry[] }))
           : Promise.resolve({ diary: [] as RichDiaryEntry[] });
 
+        const fullProfileData = profileData;
         const [
-          fullProfileData,
           diaryData,
           watchlistData,
           reviewsData,
@@ -296,7 +255,6 @@ export function useProfileData(usernameParam?: string) {
           vaultData,
           viewerDiaryData,
         ] = await Promise.all([
-          fetchUserProfile(resolvedTargetId, token),
           fetchDiary(resolvedTargetId, authToken, finalIsOwn),
           fetchWatchlist(resolvedTargetId, authToken, finalIsOwn),
           fetchReviews(resolvedTargetId, authToken, finalIsOwn),
@@ -391,6 +349,29 @@ export function useProfileData(usernameParam?: string) {
 
         nextDiary.forEach(seedFromEntry);
         nextWatchlist.forEach(seedFromEntry);
+        nextReviews.forEach((item) => {
+          const tmdbId =
+            item.tmdb_id ??
+            item.movies_ref?.tmdb_id ??
+            tmdbByMovieId.get(item.movie_id) ??
+            null;
+          if (tmdbId) tmdbByMovieId.set(item.movie_id, tmdbId);
+          if (item.movie_info && tmdbId && !initialMap.has(item.movie_id)) {
+            initialMap.set(item.movie_id, {
+              movieId: item.movie_id,
+              tmdbId,
+              title: item.movie_info.title,
+              director: item.movie_info.director || "Desconocido",
+              year: item.movie_info.year ?? null,
+              posterUrl: moviePoster(item.movie_info.poster_path, "w500"),
+              mediaType:
+                ((item.media_type ||
+                  item.movies_ref?.media_type ||
+                  item.movie_info.media_type ||
+                  "movie") as ReviewMediaType),
+            });
+          }
+        });
 
         const ids: MovieMetaTarget[] = [
           ...nextDiary.slice(0, 12).map((item) => ({

@@ -10,7 +10,6 @@ import {
   fetchMyFavorites,
   fetchMyReviews,
   fetchMyWatchlist,
-  fetchUserById,
   removeFromDiary,
   removeFromFavorites,
   removeFromWatchlist,
@@ -23,6 +22,7 @@ import {
   getCurrentUser,
   getStoredAccessToken,
 } from "../../../services/authServices";
+import { fetchUserCached } from "../../../lib/metaCache";
 
 export type AppReview = ReviewApi & { username: string };
 type ViewerMeta = {
@@ -106,12 +106,11 @@ export function useUserActions(detailId: number | undefined) {
     const rawRev = await fetchMovieReviews(targetDetailId);
     const withUsers = await Promise.all(
       rawRev.slice(0, 20).map(async (r: any) => {
-        try {
-          const u = await fetchUserById(r.user_id);
-          return { ...r, username: u.username || `user-${r.user_id}` };
-        } catch {
-          return { ...r, username: `user-${r.user_id}` };
+        if (r.users?.username) {
+          return { ...r, username: r.users.username };
         }
+        const u = await fetchUserCached(r.user_id);
+        return { ...r, username: u?.username || `user-${r.user_id}` };
       }),
     );
     setReviews(withUsers);
@@ -179,12 +178,11 @@ export function useUserActions(detailId: number | undefined) {
 
         const withUsers = await Promise.all(
           rawRev.slice(0, 20).map(async (r: any) => {
-            try {
-              const u = await fetchUserById(r.user_id);
-              return { ...r, username: u.username || `user-${r.user_id}` };
-            } catch {
-              return { ...r, username: `user-${r.user_id}` };
+            if (r.users?.username) {
+              return { ...r, username: r.users.username };
             }
+            const u = await fetchUserCached(r.user_id);
+            return { ...r, username: u?.username || `user-${r.user_id}` };
           }),
         );
         if (alive) setReviews(withUsers);

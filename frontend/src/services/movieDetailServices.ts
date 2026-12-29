@@ -68,6 +68,11 @@ export type ReviewApi = {
   tiempo_lectura_min?: number | null;
   likes?: number;
   created_at: string;
+  users?: {
+    id: number;
+    username?: string;
+    avatar_url?: string | null;
+  } | null;
 };
 
 export type ReviewMode = "RAPIDO" | "ESTANDAR" | "CRITICO";

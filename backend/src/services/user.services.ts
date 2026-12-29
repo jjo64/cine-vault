@@ -219,14 +219,23 @@ export const obtenerUsuarioPorIdService = async (
 /**
  * Localiza a un usuario mediante su nombre de usuario único.
  */
-export const obtenerUsuarioPorUsernameService = async (username: string) => {
+export const obtenerUsuarioPorUsernameService = async (
+  username: string,
+  viewerId: number | null = null
+) => {
   const normalized = username.trim()
   if (!normalized)
     throw new ValidationError("Se requiere un nombre de usuario válido")
 
   const usuario = await userProfileRepository.findByUsername(normalized)
   if (!usuario) throw new NotFoundError("Perfil no encontrado")
-  return usuario
+
+  if (!viewerId || viewerId === usuario.id) {
+    return { ...usuario, is_following: false }
+  }
+
+  const relacion = await userProfileRepository.findFollow(viewerId, usuario.id)
+  return { ...usuario, is_following: Boolean(relacion) }
 }
 
 /**

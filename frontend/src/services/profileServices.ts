@@ -65,6 +65,14 @@ export type ReviewEntry = {
   created_at: string;
   movies_ref?: {
     tmdb_id?: number | null;
+    media_type?: string | null;
+  } | null;
+  movie_info?: {
+    title: string;
+    poster_path: string | null;
+    director?: string | null;
+    year?: number | null;
+    media_type?: string | null;
   } | null;
 };
 

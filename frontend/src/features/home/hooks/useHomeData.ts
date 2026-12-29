@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { authorizedJson } from "../../../services/authServices";
+import { fetchMovieMetaCached } from "../../../lib/metaCache";
 import type { 
   DiaryEntry, WatchlistEntry, ReviewEntry, VaultEntry, 
   MentirasRanking, UserListSummary, 
@@ -102,13 +103,17 @@ export const useHomeData = (username: string) => {
           const rawItems = forYouRes.value?.items || [];
           const mediaItems = rawItems.filter((i: any) => i.type === "media");
           
-          // Fetch directors for these items
+          // Fetch directors for these items using shared session cache & media_type
           const directorsMap: Record<number, string> = {};
           await Promise.all(mediaItems.slice(0, 10).map(async (i: any) => {
             try {
-              const data = await authorizedJson<any>(`/api/movies/${i.media.id}`);
-              const dir = (data.credits?.crew || []).find((c: any) => c.job === "Director")?.name;
-              if (dir) directorsMap[i.media.id] = dir;
+              const meta = await fetchMovieMetaCached(
+                i.media.id,
+                i.media.media_type === "tv" ? "tv" : "movie",
+              );
+              if (meta?.director && meta.director !== "Desconocido") {
+                directorsMap[i.media.id] = meta.director;
+              }
             } catch { /* ignore */ }
           }));
 
@@ -130,7 +135,9 @@ export const useHomeData = (username: string) => {
                 title: i.media.title || "Reseña",
                 poster_path: i.media.poster_path,
                 mediaType: i.media.media_type || "movie",
-                director: `@${i.user?.username}` || "Comunidad",
+                director: i.user?.username
+                  ? `@${i.user.username}`
+                  : "Comunidad",
               };
             }
             return i;
