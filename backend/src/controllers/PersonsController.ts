@@ -5,7 +5,11 @@
 
 import { Request, Response } from "express"
 import * as personsService from "../services/persons.services.js"
-import { FollowPersonDTO, UnfollowParamsDTO } from "../schemas/persons.js"
+import {
+  FollowPersonDTO,
+  UnfollowParamsDTO,
+  UsernamePersonsParamsDTO,
+} from "../schemas/persons.js"
 
 /**
  * Registra un nuevo seguimiento de actor o director.
@@ -41,6 +45,19 @@ export const unfollowPerson = async (req: Request, res: Response) => {
 export const getFollowedPersons = async (req: Request, res: Response) => {
   const userId = req.user!.user_id
   const followed = await personsService.getFollowedPersonsService(userId)
+  res.json(followed)
+}
+
+/**
+ * Obtiene la lista pública de actores/directores seguidos por un usuario.
+ */
+export const getFollowedPersonsByUsername = async (
+  req: Request,
+  res: Response
+) => {
+  const { username } = req.params as unknown as UsernamePersonsParamsDTO
+  const followed =
+    await personsService.getFollowedPersonsByUsernameService(username)
   res.json(followed)
 }
 

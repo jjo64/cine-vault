@@ -8,6 +8,7 @@ import {
   followPerson,
   unfollowPerson,
   getFollowedPersons,
+  getFollowedPersonsByUsername,
   checkFollowingStatus,
 } from "../controllers/PersonsController.js"
 import { middlewareAutenticacion } from "../middlewares/auth.middlewares.js"
@@ -16,7 +17,11 @@ import {
   validarBody,
   validarParams,
 } from "../middlewares/validation.middleware.js"
-import { followPersonSchema, unfollowParamsSchema } from "../schemas/persons.js"
+import {
+  followPersonSchema,
+  unfollowParamsSchema,
+  usernamePersonsParamsSchema,
+} from "../schemas/persons.js"
 
 const router = Router()
 
@@ -26,6 +31,12 @@ const router = Router()
  *   name: Persons
  *   description: Seguimiento de actores y directores
  */
+
+router.get(
+  "/user/:username",
+  validarParams(usernamePersonsParamsSchema),
+  manejadorAsincrono(getFollowedPersonsByUsername)
+)
 
 router.use(middlewareAutenticacion)
 

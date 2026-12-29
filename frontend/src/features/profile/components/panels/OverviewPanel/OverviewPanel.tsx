@@ -1,10 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, Heart, Play, Trophy } from "lucide-react";
 import { motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { createSlug } from "../../../../../utils/stringUtils";
 import { fetchTonightMovie } from "../../../../../services/socialServices";
 import type { TonightResponse } from "../../../../../services/socialServices";
+import {
+  fetchUserContinueWatching,
+  type ContinueWatchingItem,
+} from "../../../../../services/tvTrackingServices";
+import {
+  getUserFollowedPersons,
+  type FollowedPersonRecord,
+} from "../../../../../services/personsServices";
+import { ContinueWatchingStrip } from "../../../../../components/ContinueWatchingStrip";
 import { Stars, Img, SectionHeader, Badge } from "../../primitives/primitives";
 import { ReviewCard } from "../ReviewCard/ReviewCard";
 import type {
@@ -509,7 +518,9 @@ interface OverviewPanelProps {
   canEditCurated: boolean;
   isOwnProfile: boolean;
   onCurateGallery: () => void;
-  onJumpToTab: (tab: "Vault" | "Watchlist" | "Reseñas" | "Diario") => void;
+  onJumpToTab: (
+    tab: "Vault" | "Watchlist" | "Reseñas" | "Diario" | "Artistas",
+  ) => void;
 }
 
 export function OverviewPanel({
@@ -527,6 +538,38 @@ export function OverviewPanel({
   onCurateGallery,
   onJumpToTab,
 }: OverviewPanelProps) {
+  const navigate = useNavigate();
+  const [continueWatching, setContinueWatching] = useState<
+    ContinueWatchingItem[]
+  >([]);
+  const [followedPersons, setFollowedPersons] = useState<
+    FollowedPersonRecord[]
+  >([]);
+
+  const loadExtras = useCallback(() => {
+    if (!username) return;
+    fetchUserContinueWatching(username)
+      .then((items) => setContinueWatching(items))
+      .catch(() => setContinueWatching([]));
+    getUserFollowedPersons(username)
+      .then((items) => setFollowedPersons(items))
+      .catch(() => setFollowedPersons([]));
+  }, [username]);
+
+  useEffect(() => {
+    loadExtras();
+  }, [loadExtras]);
+
+  useEffect(() => {
+    const onProgress = () => loadExtras();
+    window.addEventListener("tv-progress-updated", onProgress);
+    window.addEventListener("followed-persons-updated", onProgress);
+    return () => {
+      window.removeEventListener("tv-progress-updated", onProgress);
+      window.removeEventListener("followed-persons-updated", onProgress);
+    };
+  }, [loadExtras]);
+
   const curatedGallery = buildCuratedGallery(
     recentlyWatched,
     watchlistFilms,
@@ -543,6 +586,143 @@ export function OverviewPanel({
         onCurate={onCurateGallery}
       />
       {isOwnProfile && <NightRec />}
+
+      <ContinueWatchingStrip
+        items={continueWatching}
+        canQuickAdvance={isOwnProfile}
+        onRefresh={loadExtras}
+        title="Series en seguimiento"
+      />
+
+      {(followedPersons.length > 0 || isOwnProfile) && (
+        <div style={{ marginBottom: 42 }}>
+          <SectionHeader
+            title="Actores y directores seguidos"
+            em={`— ${followedPersons.length}`}
+            link={isOwnProfile ? "Gestionar" : "Ver todos"}
+            onLinkClick={() => onJumpToTab("Artistas")}
+          />
+          {followedPersons.length === 0 ? (
+            <div
+              style={{
+                padding: "16px 18px",
+                background: "#111111",
+                border: "1px solid rgba(255,255,255,0.08)",
+                borderRadius: 6,
+                fontSize: 13,
+                color: "#9E9A90",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <span>
+                Sigue a directores y actores para verlos aquí y nutrir tus
+                recomendaciones.
+              </span>
+              <button
+                type="button"
+                onClick={() => onJumpToTab("Artistas")}
+                style={{
+                  padding: "6px 12px",
+                  borderRadius: 4,
+                  border: "1px solid #D4AF7A",
+                  background: "transparent",
+                  color: "#D4AF7A",
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                Buscar artistas
+              </button>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                overflowX: "auto",
+                paddingBottom: 6,
+              }}
+            >
+              {followedPersons.slice(0, 10).map((entry) => {
+                const p = entry.persons;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(`/person/${p.tmdb_id}-${createSlug(p.name)}`)
+                    }
+                    style={{
+                      width: 108,
+                      flexShrink: 0,
+                      background: "#111111",
+                      border: "1px solid rgba(255,255,255,0.08)",
+                      borderRadius: 8,
+                      padding: 8,
+                      textAlign: "center",
+                      cursor: "pointer",
+                      color: "#F5EFE6",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 64,
+                        height: 64,
+                        margin: "0 auto 8px",
+                        borderRadius: "50%",
+                        overflow: "hidden",
+                        background: "#1A1A1A",
+                        border: "1px solid rgba(212,175,122,0.35)",
+                      }}
+                    >
+                      {p.profile_path ? (
+                        <img
+                          src={`https://image.tmdb.org/t/p/w185${p.profile_path}`}
+                          alt={p.name}
+                          loading="lazy"
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            display: "grid",
+                            placeItems: "center",
+                            color: "#D4AF7A",
+                            fontSize: 20,
+                          }}
+                        >
+                          {p.name.charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {p.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       <SectionHeader
         title="Vistas recientemente"

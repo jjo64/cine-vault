@@ -24,7 +24,17 @@ export const ensurePersonRef = async (
     select: { id: true },
   })
 
-  if (existing) return existing.id
+  if (existing) {
+    if (profilePath) {
+      await prisma.persons_ref
+        .updateMany({
+          where: { id: existing.id, profile_path: null },
+          data: { profile_path: profilePath },
+        })
+        .catch(() => {})
+    }
+    return existing.id
+  }
 
   const created = await prisma.persons_ref.create({
     data: {
@@ -55,8 +65,11 @@ export const followPersonService = async (
         user_id: userId,
         person_id: personId,
       },
+      include: {
+        persons: true,
+      },
     })
-  } catch (error) {
+  } catch {
     // Si ya lo sigue (restricción única), devolvemos error de conflicto
     throw new ConflictError("Ya sigues a esta persona")
   }
@@ -95,6 +108,20 @@ export const getFollowedPersonsService = async (userId: number) => {
     },
     orderBy: { followed_at: "desc" },
   })
+}
+
+/**
+ * Recupera la lista pública de actores/directores seguidos por un username.
+ */
+export const getFollowedPersonsByUsernameService = async (username: string) => {
+  const user = await prisma.users.findUnique({
+    where: { username },
+    select: { id: true },
+  })
+
+  if (!user) throw new NotFoundError("Usuario no encontrado")
+
+  return getFollowedPersonsService(user.id)
 }
 
 /**

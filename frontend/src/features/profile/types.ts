@@ -110,7 +110,14 @@ export type CinematicSignaturePayload = {
   cinema_turning_year_detail: string | null;
 };
 
-export type PROFILE_TABS_TYPE = "Resumen" | "Vault" | "Diario" | "Watchlist" | "Reseñas" | "Listas";
+export type PROFILE_TABS_TYPE =
+  | "Resumen"
+  | "Vault"
+  | "Diario"
+  | "Watchlist"
+  | "Reseñas"
+  | "Listas"
+  | "Artistas";
 
 export interface ProfileStore {
   // Carga

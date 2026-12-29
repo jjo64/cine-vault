@@ -7,6 +7,7 @@ export const PROFILE_TABS: PROFILE_TABS_TYPE[] = [
   "Watchlist",
   "Reseñas",
   "Listas",
+  "Artistas",
 ];
 
 export const SIDEBAR_MIN_WIDTH = 1300;

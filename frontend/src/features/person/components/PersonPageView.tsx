@@ -47,6 +47,7 @@ export function PersonPageView() {
   const { loading, error, person, credits } = usePersonData();
 
   const [following, setFollowing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [roleTab, setRoleTab] = useState<RoleTab>("crew");
   const [crewTab, setCrewTab] = useState<CrewTab>("director");
@@ -55,9 +56,12 @@ export function PersonPageView() {
   useEffect(() => {
     if (!person) return;
     const token = getStoredAccessToken();
-    if (!token) return;
+    if (!token) {
+      setFollowing(false);
+      return;
+    }
     checkFollowingStatus(token, person.id)
-      .then((data) => setFollowing(data.following))
+      .then((data) => setFollowing(Boolean(data.isFollowing ?? data.following)))
       .catch((err) => console.error("Error checking follow status:", err));
   }, [person]);
 
@@ -70,17 +74,34 @@ export function PersonPageView() {
       );
       return;
     }
-    if (!person) return;
+    if (!person || followBusy) return;
+    setFollowBusy(true);
     try {
       if (following) {
         await unfollowPerson(token, person.id);
         setFollowing(false);
+        notify.success(`Dejaste de seguir a ${person.name}`);
       } else {
-        await followPerson(token, person.id, person.name, person.profile_path);
+        await followPerson(
+          token,
+          person.id,
+          person.name,
+          person.profile_path ?? null,
+        );
         setFollowing(true);
+        notify.success(
+          `Ahora sigues a ${person.name}. Tus recomendaciones se adaptarán a su filmografía.`,
+        );
       }
+      window.dispatchEvent(new CustomEvent("followed-persons-updated"));
     } catch (err) {
-      console.error("Error toggling follow status:", err);
+      notify.error(
+        err instanceof Error
+          ? err.message
+          : "No se pudo actualizar el seguimiento",
+      );
+    } finally {
+      setFollowBusy(false);
     }
   };
 

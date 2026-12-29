@@ -27,5 +27,10 @@ export const unfollowParamsSchema = z.object({
     .positive("El ID de TMDB debe ser un número positivo"),
 })
 
+export const usernamePersonsParamsSchema = z.object({
+  username: z.string().trim().min(1, "El nombre de usuario es requerido").max(60),
+})
+
 export type FollowPersonDTO = z.infer<typeof followPersonSchema>
 export type UnfollowParamsDTO = z.infer<typeof unfollowParamsSchema>
+export type UsernamePersonsParamsDTO = z.infer<typeof usernamePersonsParamsSchema>

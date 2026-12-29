@@ -30,6 +30,7 @@ import { VaultPanel } from "./panels/VaultPanel/VaultPanel";
 import { WatchlistPanel } from "./panels/WatchlistPanel/WatchlistPanel";
 import { ReviewsPanel } from "./panels/ReviewsPanel/ReviewsPanel";
 import { ListsPanel } from "./panels/ListsPanel/ListsPanel";
+import { ArtistsPanel } from "./panels/ArtistsPanel/ArtistsPanel";
 import { ProfileSidebar } from "./panels/ProfileSidebar/ProfileSidebar";
 
 import styles from "./Profile.module.css";
@@ -224,9 +225,9 @@ export function Profile() {
         canEditCurated={canEditProfile}
         isOwnProfile={isOwnProfile}
         onCurateGallery={handleCurateGallery}
-        onJumpToTab={(tab: "Vault" | "Watchlist" | "Reseñas" | "Diario") =>
-          handleTabChange(tab)
-        }
+        onJumpToTab={(
+          tab: "Vault" | "Watchlist" | "Reseñas" | "Diario" | "Artistas",
+        ) => handleTabChange(tab)}
       />
     ),
     Diario: <DiaryPanel diaryTimeline={diaryTimeline} />,
@@ -250,6 +251,12 @@ export function Profile() {
       />
     ),
     Listas: <ListsPanel userLists={userLists} />,
+    Artistas: (
+      <ArtistsPanel
+        username={profileHeader.username || username || ""}
+        canManage={isOwnProfile}
+      />
+    ),
   };
 
   return (

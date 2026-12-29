@@ -7,6 +7,10 @@
 import { Request, Response } from "express"
 import { prisma } from "../lib/prisma.js"
 import * as RecommendationService from "../services/recommendation.services.js"
+import {
+  getFollowedPersonCandidates,
+  getFollowedPersonSuggestions,
+} from "../services/followedPersonSignals.js"
 
 const toNumber = (value: unknown, fallback: number) => {
   const parsed = Number(value)
@@ -24,14 +28,69 @@ export const getForYou = async (req: Request, res: Response) => {
   console.log(`[RecommendationController] getForYou para usuario ${viewerId} (Página: ${page})`)
 
   try {
-    const { items, total, has_more } =
-      await RecommendationService.getPersonalizedFeed(viewerId, page, limit)
+    const [feedResult, followedCandidates] = await Promise.all([
+      RecommendationService.getPersonalizedFeed(viewerId, page, limit),
+      page === 1 ? getFollowedPersonCandidates(viewerId, undefined, 8) : Promise.resolve([]),
+    ])
+
+    let items = [...(feedResult.items || [])]
+
+    if (followedCandidates.length > 0) {
+      const followedByKey = new Map(
+        followedCandidates.map((c) => [`${c.media_type}-${c.id}`, c])
+      )
+
+      // Enriquecer elementos existentes que coincidan con artistas seguidos
+      items = items.map((item: any) => {
+        const key = `${item.media_type || "movie"}-${item.id}`
+        const match = followedByKey.get(key)
+        if (!match) return item
+        followedByKey.delete(key)
+        return {
+          ...item,
+          reason: match.reason,
+          director: item.director || match.director || null,
+          followed_person: match.followed_person_name,
+        }
+      })
+
+      // Intercalar obras nuevas de actores/directores seguidos al inicio del carrusel
+      const extraFollowed = Array.from(followedByKey.values()).slice(0, 6)
+      if (extraFollowed.length > 0) {
+        const merged: any[] = []
+        let fIdx = 0
+        let baseIdx = 0
+        while (merged.length < limit && (fIdx < extraFollowed.length || baseIdx < items.length)) {
+          if (fIdx < extraFollowed.length && (merged.length % 2 === 0 || baseIdx >= items.length)) {
+            const c = extraFollowed[fIdx++]
+            merged.push({
+              id: c.id,
+              media_type: c.media_type,
+              title: c.title,
+              name: c.name,
+              poster_path: c.poster_path,
+              backdrop_path: c.backdrop_path,
+              vote_average: c.vote_average,
+              release_date: c.release_date,
+              first_air_date: c.first_air_date,
+              genre_ids: c.genre_ids,
+              reason: c.reason,
+              director: c.director || null,
+              followed_person: c.followed_person_name,
+            })
+          } else if (baseIdx < items.length) {
+            merged.push(items[baseIdx++])
+          }
+        }
+        items = merged
+      }
+    }
 
     res.json({
       page,
       limit,
-      total,
-      has_more,
+      total: Math.max(feedResult.total || 0, items.length),
+      has_more: feedResult.has_more,
       items,
     })
   } catch (error) {
@@ -51,9 +110,20 @@ export const getSuggestedDirectors = async (req: Request, res: Response) => {
   const targetUserId = Number.isFinite(queryUserId) ? queryUserId : viewerId
 
   console.log(`[RecommendationController] getSuggestedDirectors para usuario ${targetUserId}`)
-  const items = await RecommendationService.getSuggestedDirectors(targetUserId)
+  const [suggested, followedSuggestions] = await Promise.all([
+    RecommendationService.getSuggestedDirectors(targetUserId),
+    getFollowedPersonSuggestions(targetUserId).catch(() => []),
+  ])
 
-  res.json({ items })
+  const seenIds = new Set<number>()
+  const merged: any[] = []
+  for (const person of [...followedSuggestions, ...(suggested || [])]) {
+    if (!person?.id || seenIds.has(person.id)) continue
+    seenIds.add(person.id)
+    merged.push(person)
+  }
+
+  res.json({ items: merged.slice(0, 12) })
 }
 
 /**
@@ -68,11 +138,38 @@ export const getTonight = async (req: Request, res: Response) => {
   console.log(`[RecommendationController] getTonight para usuario ${viewerId} (Clima: ${weather}, Hora: ${localHour})`)
 
   try {
-    const item = await RecommendationService.getTonightMovie(
-      viewerId,
-      localHour,
-      weather
-    )
+    const [item, followedCandidates] = await Promise.all([
+      RecommendationService.getTonightMovie(viewerId, localHour, weather),
+      getFollowedPersonCandidates(viewerId, undefined, 6).catch(() => []),
+    ])
+
+    const movieCandidates = followedCandidates.filter((c) => c.media_type === "movie")
+    if (movieCandidates.length > 0 && item?.media) {
+      const daySeed = Math.floor(Date.now() / (1000 * 60 * 60 * 24))
+      // Alternar o priorizar obras de artistas seguidos para nutrir "Esta noche"
+      if (daySeed % 2 === 0 || !item.media.reason) {
+        const pick = movieCandidates[daySeed % movieCandidates.length]
+        return res.json({
+          ...item,
+          media: {
+            ...item.media,
+            id: pick.id,
+            title: pick.title || pick.name,
+            poster_path: pick.poster_path,
+            backdrop_path: pick.backdrop_path || pick.poster_path,
+            vote_average: pick.vote_average,
+            release_date: pick.release_date,
+            overview:
+              pick.overview || (item.media as { overview?: string }).overview,
+            director:
+              pick.director || (item.media as { director?: string }).director,
+            media_type: pick.media_type,
+            reason: pick.reason,
+          },
+        })
+      }
+    }
+
     res.json(item)
   } catch (error) {
     console.error(`[RecommendationController] Error en getTonight para usuario ${viewerId}:`, error)

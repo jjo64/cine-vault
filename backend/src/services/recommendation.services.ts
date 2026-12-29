@@ -69,6 +69,7 @@ export type RecommendationItem =
         reason: string
         media_type: "movie" | "tv"
         affinity_score?: number
+        director?: string | null
       }
     }
   | {
@@ -288,24 +289,47 @@ export const getPersonalizedFeed = async (
   // ── E. Ordenar por puntuación de gusto (descendente) ──
   scoredCandidates.sort((a, b) => b.score - a.score)
 
-  const recommendedMedia: RecommendationItem[] = scoredCandidates
-    .slice(0, 15)
-    .map(({ item, score }) => ({
-      id: `media-${item.id}`,
-      type: "media" as const,
-      media: {
-        id: item.id,
-        title: item.title ?? item.name ?? "Sin título",
-        year: item.release_date ?? item.first_air_date
-          ? Number((item.release_date ?? item.first_air_date).slice(0, 4)) || null
-          : null,
-        poster_path: item.poster_path ?? null,
-        vote_average: Number(item.vote_average ?? 0),
-        reason: buildReasonLabel(item.genre_ids ?? [], affinityVector),
-        media_type: item._source_media_type as "movie" | "tv",
-        affinity_score: Math.round(score * 10) / 10,
-      },
-    }))
+  const topCandidates = scoredCandidates.slice(0, 15)
+  const directorsByKey = new Map<string, string | null>()
+  await Promise.all(
+    topCandidates.slice(0, 8).map(async ({ item }) => {
+      const mediaType = item._source_media_type === "tv" ? "tv" : "movie"
+      const cacheKey = `${mediaType}-${item.id}`
+      try {
+        const credits = (await consultarTMDB(`${mediaType}/${item.id}/credits`)) as {
+          crew?: Array<{ job?: string; name?: string }>
+        }
+        const director =
+          (credits?.crew || []).find((c) => c.job === "Director")?.name ?? null
+        directorsByKey.set(cacheKey, director)
+      } catch {
+        directorsByKey.set(cacheKey, null)
+      }
+    })
+  )
+
+  const recommendedMedia: RecommendationItem[] = topCandidates.map(
+    ({ item, score }) => {
+      const mediaType = (item._source_media_type as "movie" | "tv") || "movie"
+      return {
+        id: `media-${item.id}`,
+        type: "media" as const,
+        media: {
+          id: item.id,
+          title: item.title ?? item.name ?? "Sin título",
+          year: item.release_date ?? item.first_air_date
+            ? Number((item.release_date ?? item.first_air_date).slice(0, 4)) || null
+            : null,
+          poster_path: item.poster_path ?? null,
+          vote_average: Number(item.vote_average ?? 0),
+          reason: buildReasonLabel(item.genre_ids ?? [], affinityVector),
+          media_type: mediaType,
+          affinity_score: Math.round(score * 10) / 10,
+          director: directorsByKey.get(`${mediaType}-${item.id}`) ?? null,
+        },
+      }
+    }
+  )
 
   // ── F. Complementar con reviews de la comunidad ──
   const tmdbCandidates = recommendedMedia
