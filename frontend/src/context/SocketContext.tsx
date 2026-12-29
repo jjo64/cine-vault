@@ -18,13 +18,40 @@ export const socket = io(
   },
 );
 
-export const conectarSocket = (token: string) => {
-  socket.auth = { token };
-  socket.connect();
+let disconnectTimer: number | null = null;
+
+const cancelScheduledDisconnect = () => {
+  if (disconnectTimer !== null) {
+    window.clearTimeout(disconnectTimer);
+    disconnectTimer = null;
+  }
 };
 
-export const desconectarSocket = () => {
-  socket.disconnect();
+export const conectarSocket = (token: string) => {
+  cancelScheduledDisconnect();
+  const currentToken = (socket.auth as { token?: string } | undefined)?.token;
+  if (socket.active && currentToken === token) {
+    return;
+  }
+  socket.auth = { token };
+  if (socket.connected) {
+    socket.disconnect().connect();
+  } else {
+    socket.connect();
+  }
+};
+
+export const desconectarSocket = (immediate = true) => {
+  cancelScheduledDisconnect();
+  if (immediate) {
+    socket.disconnect();
+    return;
+  }
+  // Evita abortar el handshake WebSocket en curso durante el doble montaje de React StrictMode.
+  disconnectTimer = window.setTimeout(() => {
+    disconnectTimer = null;
+    socket.disconnect();
+  }, 100);
 };
 
 interface Notificacion {
@@ -86,6 +113,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
     const start = async () => {
       const token = getStoredAccessToken();
       if (!token) {
+        desconectarSocket(true);
         setNotificaciones([]);
         setLoading(false);
         return;
@@ -94,13 +122,15 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       const userId = getUserIdFromToken(token);
       if (!userId) {
         clearStoredAccessToken();
+        desconectarSocket(true);
         setNotificaciones([]);
         setLoading(false);
         return;
       }
 
       try {
-        conectarSocket(token);
+        socket.off("connect");
+        socket.off("nueva_notificacion");
 
         socket.on("connect", () => {
           socket.emit("registrar_usuario", userId);
@@ -116,6 +146,11 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
             message: notificacion.message ?? undefined,
           });
         });
+
+        conectarSocket(token);
+        if (socket.connected) {
+          socket.emit("registrar_usuario", userId);
+        }
 
         // Fetch normal notifications
         const res = await authorizedFetch("/api/notifications");
@@ -175,7 +210,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       window.removeEventListener("auth-state-changed", onAuthChange);
       socket.off("connect");
       socket.off("nueva_notificacion");
-      desconectarSocket();
+      desconectarSocket(false);
     };
   }, []);
 

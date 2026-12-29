@@ -15,7 +15,9 @@ import { paymentsRepository } from "../repositories/PaymentsRepository.js"
 
 // --- Configuración e Inicialización de Stripe ---
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string)
+export const stripe = new Stripe(
+  process.env.STRIPE_SECRET_KEY?.trim() || "sk_test_not_configured"
+)
 
 /**
  * Tabla de equivalencia de planes comerciales con identificadores de Stripe.

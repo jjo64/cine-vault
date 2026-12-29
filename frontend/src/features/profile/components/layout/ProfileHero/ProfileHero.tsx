@@ -121,7 +121,7 @@ export function ProfileHero({ onToggleFollow }: ProfileHeroProps) {
               )}
             </div>
             <div className={styles.metaText}>
-              @{profileHeader.username} · miembro desde {profileHeader.memberSince}
+              @{profileHeader.username || "perfil"} · miembro desde {profileHeader.memberSince}
             </div>
             <div className={styles.bioText}>
               {profileHeader.bio}

@@ -39,12 +39,30 @@ const parseCookieToken = (cookieHeader: string | undefined, name: string): strin
  * @returns La instancia de Socket.io configurada.
  */
 export const initSocketIO = (httpServer: HttpServer) => {
-  const configuredOrigins = [
-    ...(process.env.FRONTEND_URLS ? process.env.FRONTEND_URLS.split(",") : []),
-    ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
-  ]
-    .map((url) => url.trim().replace(/\/+$/, ""))
-    .filter(Boolean)
+  const localDevOrigins =
+    process.env.NODE_ENV === "production"
+      ? []
+      : [
+          "http://localhost:5000",
+          "http://127.0.0.1:5000",
+          "http://localhost:5173",
+          "http://127.0.0.1:5173",
+          "http://localhost:3000",
+        ]
+
+  const configuredOrigins = Array.from(
+    new Set(
+      [
+        ...(process.env.FRONTEND_URLS
+          ? process.env.FRONTEND_URLS.split(",")
+          : []),
+        ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+        ...localDevOrigins,
+      ]
+        .map((url) => url.trim().replace(/\/+$/, ""))
+        .filter(Boolean)
+    )
+  )
 
   io = new Server(httpServer, {
     cors: {

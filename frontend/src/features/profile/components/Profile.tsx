@@ -201,9 +201,11 @@ export function Profile() {
   }, [curatedGalleryItems]);
 
   const showGuestHint = !loading && !targetUserId && !isAuthenticated;
-  const profileSlug = encodeURIComponent(
-    (profileHeader.username || username || "").trim(),
-  );
+  const resolvedUsername =
+    !loading && targetUserId
+      ? (profileHeader.username || username || "").trim()
+      : "";
+  const profileSlug = encodeURIComponent(resolvedUsername);
   const canonical = profileSlug
     ? `https://cinevault.art/${profileSlug}`
     : "https://cinevault.art/";
@@ -213,7 +215,7 @@ export function Profile() {
   const panels: Record<PROFILE_TABS_TYPE, ReactNode> = {
     Resumen: (
       <OverviewPanel
-        username={profileHeader.username || username || ""}
+        username={resolvedUsername}
         stats={stats}
         recentlyWatched={recentlyWatched}
         watchlistFilms={watchlistFilms}
@@ -233,7 +235,7 @@ export function Profile() {
     Diario: <DiaryPanel diaryTimeline={diaryTimeline} />,
     Vault: (
       <VaultPanel
-        username={profileHeader.username || username || ""}
+        username={resolvedUsername}
         vaultItems={vaultSocialEntries}
         canManage={isOwnProfile}
       />
@@ -253,7 +255,7 @@ export function Profile() {
     Listas: <ListsPanel userLists={userLists} />,
     Artistas: (
       <ArtistsPanel
-        username={profileHeader.username || username || ""}
+        username={resolvedUsername}
         canManage={isOwnProfile}
       />
     ),

@@ -4,7 +4,7 @@ import { IMG } from "../constants";
 
 const initialHeader = {
   displayName: "Perfil",
-  username: "perfil",
+  username: "",
   memberSince: "2024",
   avatarUrl: IMG.avatar,
   bio: "Sin biografía todavía.",

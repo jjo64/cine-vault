@@ -42,8 +42,13 @@ export default defineConfig({
     },
   },
   server: {
+    host: "localhost",
     port: 5000,
     strictPort: true,
+    hmr: {
+      host: "localhost",
+      port: 5000,
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:4000',

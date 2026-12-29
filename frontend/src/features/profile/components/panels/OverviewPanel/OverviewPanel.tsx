@@ -549,15 +549,22 @@ export function OverviewPanel({
     FollowedPersonRecord[]
   >([]);
 
+  const normalizedUsername = username.trim();
+  const hasValidUsername =
+    Boolean(normalizedUsername) && normalizedUsername.toLowerCase() !== "perfil";
+
   const loadExtras = useCallback(() => {
-    if (!username) return;
-    fetchUserContinueWatching(username)
+    if (!hasValidUsername) return;
+    fetchUserContinueWatching(normalizedUsername)
       .then((items) => setContinueWatching(items))
       .catch(() => setContinueWatching([]));
-    getUserFollowedPersons(username)
+    getUserFollowedPersons(normalizedUsername)
       .then((items) => setFollowedPersons(items))
       .catch(() => setFollowedPersons([]));
-  }, [username]);
+  }, [hasValidUsername, normalizedUsername]);
+
+  const visibleContinueWatching = hasValidUsername ? continueWatching : [];
+  const visibleFollowedPersons = hasValidUsername ? followedPersons : [];
 
   useEffect(() => {
     loadExtras();
@@ -591,21 +598,21 @@ export function OverviewPanel({
       {isOwnProfile && <NightRec />}
 
       <ContinueWatchingStrip
-        items={continueWatching}
+        items={visibleContinueWatching}
         canQuickAdvance={isOwnProfile}
         onRefresh={loadExtras}
         title="Series en seguimiento"
       />
 
-      {(followedPersons.length > 0 || isOwnProfile) && (
+      {(visibleFollowedPersons.length > 0 || isOwnProfile) && (
         <div style={{ marginBottom: 42 }}>
           <SectionHeader
             title="Actores y directores seguidos"
-            em={`— ${followedPersons.length}`}
+            em={`— ${visibleFollowedPersons.length}`}
             link={isOwnProfile ? "Gestionar" : "Ver todos"}
             onLinkClick={() => onJumpToTab("Artistas")}
           />
-          {followedPersons.length === 0 ? (
+          {visibleFollowedPersons.length === 0 ? (
             <div
               style={{
                 padding: "16px 18px",
@@ -650,7 +657,7 @@ export function OverviewPanel({
                 paddingBottom: 6,
               }}
             >
-              {followedPersons.slice(0, 10).map((entry) => {
+              {visibleFollowedPersons.slice(0, 10).map((entry) => {
                 const p = entry.persons;
                 return (
                   <button

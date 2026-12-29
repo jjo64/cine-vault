@@ -133,6 +133,7 @@ function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/search" element={<SearchResults />} />
           <Route path="/profile" element={<ProfileIndexPage />} />
+          <Route path="/perfil" element={<ProfileIndexPage />} />
           <Route path="/:username/vault" element={<VaultPage />} />
           <Route path="/:username/vault/:slugId" element={<VaultDetailPage />} />
           <Route path="/vault/:username" element={<VaultPage />} />

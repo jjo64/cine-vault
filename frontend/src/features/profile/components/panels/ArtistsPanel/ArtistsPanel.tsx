@@ -33,12 +33,15 @@ export function ArtistsPanel({ username, canManage }: ArtistsPanelProps) {
     setLoading(true);
     try {
       const token = getStoredAccessToken();
+      const normalized = username.trim();
       if (canManage && token) {
         const items = await getFollowedPersons(token);
         setFollowed(items || []);
-      } else if (username) {
-        const items = await getUserFollowedPersons(username);
+      } else if (normalized && normalized.toLowerCase() !== "perfil") {
+        const items = await getUserFollowedPersons(normalized);
         setFollowed(items || []);
+      } else {
+        setFollowed([]);
       }
     } catch {
       setFollowed([]);

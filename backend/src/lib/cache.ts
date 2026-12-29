@@ -5,7 +5,7 @@
  * de datos complejos y la gestión de su Ciclo de Vida (TTL).
  */
 
-import { redis } from "./redis.js"
+import { handleRedisError, isRedisReady, redis } from "./redis.js"
 
 /** Tiempo de vida por defecto: 5 minutos */
 const DEFAULT_TTL_SECONDS = 300
@@ -26,13 +26,13 @@ type Serializable =
  * @returns El objeto deserializado o null si hubo un fallo o miss.
  */
 export const getCache = async <T>(key: string): Promise<T | null> => {
-  const raw = await redis.get(key)
-  if (!raw) return null
+  if (!isRedisReady()) return null
   try {
+    const raw = await redis.get(key)
+    if (!raw) return null
     return JSON.parse(raw) as T
-  } catch {
-    // Si el contenido corrupto no es JSON, invalidamos silenciosamente
-    // para que la lógica de aplicación regenere el recurso.
+  } catch (error) {
+    handleRedisError(`getCache:${key}`, error)
     return null
   }
 }
@@ -49,11 +49,16 @@ export const setCache = async <T extends Serializable>(
   value: T,
   ttlSeconds: number = DEFAULT_TTL_SECONDS
 ) => {
-  const payload = JSON.stringify(value)
-  if (ttlSeconds > 0) {
-    await redis.set(key, payload, "EX", ttlSeconds)
-  } else {
-    await redis.set(key, payload)
+  if (!isRedisReady()) return
+  try {
+    const payload = JSON.stringify(value)
+    if (ttlSeconds > 0) {
+      await redis.set(key, payload, "EX", ttlSeconds)
+    } else {
+      await redis.set(key, payload)
+    }
+  } catch (error) {
+    handleRedisError(`setCache:${key}`, error)
   }
 }
 
@@ -61,8 +66,12 @@ export const setCache = async <T extends Serializable>(
  * Elimina de forma atómica múltiples claves de la caché.
  */
 export const invalidateKeys = async (keys: string[]) => {
-  if (!keys.length) return
-  await redis.del(...keys)
+  if (!keys.length || !isRedisReady()) return
+  try {
+    await redis.del(...keys)
+  } catch (error) {
+    handleRedisError("invalidateKeys", error)
+  }
 }
 
 export { redis }
