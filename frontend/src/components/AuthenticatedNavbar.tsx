@@ -466,16 +466,42 @@ const AuthenticatedNavbar: React.FC<NavbarProps> = ({ user: initialUser }) => {
               )}
 
               {user && (
-                <button
-                  type="button"
-                  className="auth-nav-mobile-diary-btn"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    window.dispatchEvent(new CustomEvent("open-diary-search-modal"));
-                  }}
-                >
-                  <Plus size={14} /> Añadir entrada al diario
-                </button>
+                <>
+                  <Link
+                    to="/profile"
+                    className={`auth-nav-mobile-link ${isPathActive("/profile") ? "active" : ""}`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Perfil
+                  </Link>
+                  <Link
+                    to="/settings"
+                    className={`auth-nav-mobile-link ${isPathActive("/settings") ? "active" : ""}`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Configuración
+                  </Link>
+                  <button
+                    type="button"
+                    className="auth-nav-mobile-link auth-nav-dropdown-danger"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      void handleLogout();
+                    }}
+                  >
+                    Cerrar sesión
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-nav-mobile-diary-btn"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent("open-diary-search-modal"));
+                    }}
+                  >
+                    <Plus size={14} /> Añadir entrada al diario
+                  </button>
+                </>
               )}
             </div>
           </div>

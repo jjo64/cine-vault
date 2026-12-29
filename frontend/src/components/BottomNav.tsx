@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { Home, Search, Film, User } from "lucide-react";
+import { useAuthStore } from "../store/useAuthStore";
 import "./BottomNav.css";
 
 const ITEMS = [
@@ -13,9 +14,20 @@ const ITEMS = [
 
 export function BottomNav() {
   const { pathname } = useLocation();
+  const user = useAuthStore((s) => s.user);
 
   const isActive = (to: string) => {
     if (to === "/") return pathname === "/";
+    if (to === "/profile") {
+      if (pathname.startsWith("/profile") || pathname.startsWith("/settings")) {
+        return true;
+      }
+      if (user?.username) {
+        const firstSegment = pathname.slice(1).split("/")[0]?.toLowerCase();
+        return firstSegment === user.username.toLowerCase();
+      }
+      return false;
+    }
     return pathname.startsWith(to);
   };
 
