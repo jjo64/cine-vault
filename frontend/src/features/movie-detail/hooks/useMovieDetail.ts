@@ -133,6 +133,7 @@ export function useMovieDetail() {
         const detail = await fetchMovieDetail(slugOrId);
         if (!alive) return;
         setMovie(detail);
+        setLoading(false);
 
         const loadSecondary = async () => {
           const [movieReviews, topRated] = await Promise.all([
@@ -160,55 +161,60 @@ export function useMovieDetail() {
               })),
           );
 
-          // Full reviews data (reutiliza review.users incluido por el backend antes de consultar red)
-          const embeddedUsers = new Map<
-            number,
-            { username: string; avatarUrl: string | null }
-          >();
+          // Use embedded author/comments when provided by backend; fallback only for missing ones.
+          const userMeta: Record<number, { username: string; avatarUrl: string | null }> = {};
+          const missingUserIds = new Set<number>();
+          const commentsByReviewId: Record<number, any[]> = {};
+          const missingCommentReviewIds: number[] = [];
+
           for (const review of movieReviews) {
             if (review.users?.username) {
-              embeddedUsers.set(review.user_id, {
+              userMeta[review.user_id] = {
                 username: review.users.username,
                 avatarUrl: review.users.avatar_url ?? null,
-              });
+              };
+            } else if (!userMeta[review.user_id]) {
+              missingUserIds.add(review.user_id);
+            }
+
+            if (Array.isArray(review.review_comments)) {
+              commentsByReviewId[review.id] = review.review_comments;
+            } else {
+              missingCommentReviewIds.push(review.id);
             }
           }
-          const missingUserIds = [
-            ...new Set(movieReviews.map((r) => r.user_id)),
-          ].filter((id) => !embeddedUsers.has(id));
 
-          const [fetchedUserPairs, commentsPairs] = await Promise.all([
-            Promise.all(
-              missingUserIds.map(async (id) => {
-                const user = await fetchUserCached(id);
-                return [
-                  id,
-                  {
-                    username: user?.username ?? `Usuario ${id}`,
-                    avatarUrl: user?.avatar_url ?? null,
-                  },
-                ] as const;
-              }),
-            ),
-            Promise.all(
-              movieReviews.map(async (review) => {
-                try {
-                  const c = await fetchReviewComments(review.id);
-                  return [review.id, Array.isArray(c) ? c : []] as const;
-                } catch {
-                  return [review.id, []] as const;
-                }
-              }),
-            ),
-          ]);
-          const userPairs = [
-            ...Array.from(embeddedUsers.entries()),
-            ...fetchedUserPairs,
-          ];
+          if (missingUserIds.size > 0 || missingCommentReviewIds.length > 0) {
+            const [userPairs, commentsPairs] = await Promise.all([
+              Promise.all(
+                Array.from(missingUserIds).map(async (id) => {
+                  const user = await fetchUserCached(id);
+                  return [
+                    id,
+                    {
+                      username: user?.username ?? `Usuario ${id}`,
+                      avatarUrl: user?.avatar_url ?? null,
+                    },
+                  ] as const;
+                }),
+              ),
+              Promise.all(
+                missingCommentReviewIds.map(async (reviewId) => {
+                  try {
+                    const c = await fetchReviewComments(reviewId);
+                    return [reviewId, Array.isArray(c) ? c : []] as const;
+                  } catch {
+                    return [reviewId, []] as const;
+                  }
+                }),
+              ),
+            ]);
+
+            Object.assign(userMeta, Object.fromEntries(userPairs));
+            Object.assign(commentsByReviewId, Object.fromEntries(commentsPairs));
+          }
 
           if (!alive) return;
-          const userMeta = Object.fromEntries(userPairs);
-          const commentsByReviewId = Object.fromEntries(commentsPairs);
           setReviews(
             mapMovieReviews(movieReviews, userMeta, commentsByReviewId),
           );
@@ -216,7 +222,9 @@ export function useMovieDetail() {
 
         const loadUserStatus = async () => {
           if (!token) return;
-          const user = await getCurrentUser();
+          const user = await getCurrentUser().catch(() => null);
+          if (!alive || !user) return;
+
           setViewer({
             id: user.id,
             username: user.username,
@@ -257,8 +265,7 @@ export function useMovieDetail() {
           );
         };
 
-        await Promise.all([loadSecondary(), loadUserStatus()]);
-        if (alive) setLoading(false);
+        void Promise.all([loadSecondary(), loadUserStatus()]);
       } catch (err) {
         if (alive) {
           setError((err as Error).message || "Error al cargar la película");
@@ -486,48 +493,114 @@ export function useMovieDetail() {
     if (!token || !movie) return;
     setReviewLogSaving(true);
     try {
+      const trimmedText = reviewLogForm.text.trim();
+      const trimmedVeredicto = reviewLogForm.veredicto.trim();
+      const trimmedQuote = reviewLogForm.citaDialogo.trim();
+      const trimmedCharacter = reviewLogForm.citaPersonaje.trim();
+      const validTimestamps = reviewLogForm.timestamps
+        .filter((t) => t.minuto.trim() && t.descripcion.trim())
+        .map((t) => ({
+          minuto: t.minuto.trim(),
+          descripcion: t.descripcion.trim(),
+        }));
+      const hasDimensions = Object.values(reviewLogForm.dimensions).some(
+        (v) => Number(v) > 0,
+      );
+      const hasRating = reviewLogForm.rating > 0;
+      const hasReviewData = Boolean(
+        trimmedText ||
+          trimmedVeredicto ||
+          trimmedQuote ||
+          validTimestamps.length > 0 ||
+          hasDimensions ||
+          hasRating,
+      );
+
+      if (
+        reviewLogForm.mode === "CRITICO" &&
+        hasReviewData &&
+        trimmedText.length < 500
+      ) {
+        showNotice(
+          "El modo Crítico requiere al menos 500 caracteres.",
+          "error",
+        );
+        return;
+      }
+
       const payload = {
         mode: reviewLogForm.mode,
-        content: reviewLogForm.text.trim() || undefined,
-        rating: reviewLogForm.rating > 0 ? reviewLogForm.rating : undefined,
-        veredicto: reviewLogForm.veredicto.trim() || undefined,
+        content: trimmedText || undefined,
+        rating: hasRating ? reviewLogForm.rating : undefined,
+        veredicto: trimmedVeredicto || undefined,
         rating_direccion: reviewLogForm.dimensions.direccion || undefined,
         rating_guion: reviewLogForm.dimensions.guion || undefined,
         rating_fotografia: reviewLogForm.dimensions.fotografia || undefined,
         rating_actuaciones: reviewLogForm.dimensions.actuaciones || undefined,
         rating_banda_sonora: reviewLogForm.dimensions.bandaSonora || undefined,
-        cita_dialogo: reviewLogForm.citaDialogo.trim() || undefined,
-        cita_personaje: reviewLogForm.citaPersonaje.trim() || undefined,
-        timestamps: reviewLogForm.timestamps.filter(
-          (t) => t.minuto && t.descripcion,
-        ),
+        cita_dialogo: trimmedQuote || undefined,
+        cita_personaje: trimmedCharacter || undefined,
+        timestamps: validTimestamps.length > 0 ? validTimestamps : undefined,
         contiene_spoilers: reviewLogForm.contieneSpoilers,
       };
 
-      if (editingReviewId) {
-        await updateReviewContent(token, editingReviewId, {
-          ...payload,
-          media_type: "movie",
-        });
-      } else {
-        const created = await createReview(token, {
-          movie_id: movie.id,
-          media_type: "movie",
-          ...payload,
-        });
-        setMyReviewId(created.id);
+      const targetReviewId = editingReviewId ?? myReviewId;
+      if (hasReviewData) {
+        if (targetReviewId) {
+          await updateReviewContent(token, targetReviewId, {
+            ...payload,
+            media_type: "movie",
+          });
+          setMyReviewId(targetReviewId);
+        } else {
+          const created = await createReview(token, {
+            movie_id: movie.id,
+            media_type: "movie",
+            ...payload,
+          });
+          setMyReviewId(created.id);
+        }
+        if (hasRating) {
+          setUserRating(reviewLogForm.rating);
+        }
       }
 
-      await addToDiary(token, movie.id, reviewLogForm.seenDate).catch(() => {});
+      let diaryAlreadyLogged = false;
+      try {
+        await addToDiary(token, movie.id, reviewLogForm.seenDate, "movie");
+      } catch (diaryErr) {
+        const diaryMsg =
+          diaryErr instanceof Error ? diaryErr.message : String(diaryErr || "");
+        if (diaryMsg.includes("Ya registraste")) {
+          diaryAlreadyLogged = true;
+        } else if (!hasReviewData) {
+          throw diaryErr;
+        }
+      }
+
       setInVault(true);
       setReviewLogOpen(false);
-      showNotice("Review y log guardados", "success");
+      window.dispatchEvent(new CustomEvent("diary-updated"));
+      showNotice(
+        hasReviewData
+          ? "Reseña y log guardados"
+          : diaryAlreadyLogged
+            ? "Ya figuraba registrada para esa fecha"
+            : "Entrada guardada en tu diario",
+        "success",
+      );
 
-      // Refresh reviews
       await fetchMovieReviews(movie.id);
-      // Mapping would be repeated here, simplified for now
     } catch (err) {
-      showNotice("Error al guardar log", "error");
+      const raw = err instanceof Error ? err.message : String(err || "");
+      let msg = "Error al guardar log";
+      try {
+        const parsed = JSON.parse(raw);
+        msg = parsed?.error?.message || parsed?.message || msg;
+      } catch {
+        if (raw.trim()) msg = raw.trim();
+      }
+      showNotice(msg, "error");
     } finally {
       setReviewLogSaving(false);
     }
@@ -563,21 +636,34 @@ export function useMovieDetail() {
     const text = composerText.trim();
     if (!text) return;
 
-    if (composerMode === "reply" && replyTargetId) {
-      await commentOnReview(token, replyTargetId, text);
-      showNotice("Comentario enviado", "success");
-    } else {
-      await createReview(token, {
-        movie_id: movie.id,
-        media_type: "movie",
-        mode: "ESTANDAR",
-        content: text,
-        rating: userRating || 4,
-      });
-      showNotice("Reseña publicada", "success");
+    try {
+      if (composerMode === "reply" && replyTargetId) {
+        await commentOnReview(token, replyTargetId, text);
+        showNotice("Comentario enviado", "success");
+      } else {
+        const created = await createReview(token, {
+          movie_id: movie.id,
+          media_type: "movie",
+          mode: "ESTANDAR",
+          content: text,
+          rating: userRating > 0 ? userRating : undefined,
+        });
+        setMyReviewId(created.id);
+        showNotice("Reseña publicada", "success");
+      }
+      setComposerMode(null);
+      setComposerText("");
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err || "");
+      let msg = "Error al enviar";
+      try {
+        const parsed = JSON.parse(raw);
+        msg = parsed?.error?.message || parsed?.message || msg;
+      } catch {
+        if (raw.trim()) msg = raw.trim();
+      }
+      showNotice(msg, "error");
     }
-    setComposerMode(null);
-    setComposerText("");
   };
 
   return {

@@ -73,6 +73,7 @@ export type ReviewApi = {
     username?: string;
     avatar_url?: string | null;
   } | null;
+  review_comments?: ReviewCommentApi[];
 };
 
 export type ReviewMode = "RAPIDO" | "ESTANDAR" | "CRITICO";

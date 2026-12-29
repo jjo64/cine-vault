@@ -64,7 +64,11 @@ export const removeReview = async (req: Request, res: Response) => {
  */
 export const getReviewsByMovieId = async (req: Request, res: Response) => {
   const { movieId } = req.params as unknown as MovieIdParams
-  const resenas = await reviewsService.obtenerResenasPorPeliculaService(movieId)
+  const mediaType = req.query.media_type === "tv" ? "tv" : "movie"
+  const resenas = await reviewsService.obtenerResenasPorPeliculaService(
+    movieId,
+    mediaType
+  )
   res.json(resenas)
 }
 

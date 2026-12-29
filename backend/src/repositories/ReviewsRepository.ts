@@ -94,6 +94,23 @@ const REVIEW_THREAD_SELECT = {
   media_type: true,
 } as const
 
+const REVIEW_MOVIE_SELECT_BASE = {
+  ...REVIEW_SELECT_BASE,
+  review_comments: {
+    orderBy: { created_at: "asc" as const },
+    include: {
+      users: {
+        select: { id: true, username: true, avatar_url: true },
+      },
+    },
+  },
+} as const
+
+const REVIEW_MOVIE_SELECT = {
+  ...REVIEW_MOVIE_SELECT_BASE,
+  media_type: true,
+} as const
+
 /**
  * Guardia de resiliencia frente a migraciones pendientes.
  * Detecta si la columna 'media_type' existe en el esquema actual.
@@ -219,7 +236,7 @@ export class ReviewsRepository implements IReviewsRepository {
     try {
       return await prisma.reviews.findMany({
         where: { movie_id: movieId },
-        select: REVIEW_SELECT,
+        select: REVIEW_MOVIE_SELECT,
         orderBy: { created_at: "desc" },
       })
     } catch (error) {
@@ -227,7 +244,7 @@ export class ReviewsRepository implements IReviewsRepository {
 
       const rows = await prisma.reviews.findMany({
         where: { movie_id: movieId },
-        select: REVIEW_SELECT_BASE,
+        select: REVIEW_MOVIE_SELECT_BASE,
         orderBy: { created_at: "desc" },
       })
       return rows.map((row) => ({ ...row, media_type: "movie" as const }))
@@ -550,7 +567,10 @@ export class ReviewsRepository implements IReviewsRepository {
 
   /** Localiza un aporte conversacional único */
   async findCommentById(id: number) {
-    return prisma.review_comments.findUnique({ where: { id } })
+    return prisma.review_comments.findUnique({
+      where: { id },
+      include: { reviews: { select: { movie_id: true } } },
+    })
   }
 
   /**

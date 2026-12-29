@@ -6,7 +6,6 @@ import { useCommunityData } from "../hooks/useCommunityData";
 import { useCommunitySearch } from "../hooks/useCommunitySearch";
 import { useCommunityNavigation } from "../hooks/useCommunityNavigation";
 import { Grain } from "../../../components/shared/Grain";
-import { Navbar } from "./shared/Navbar";
 import { ListCard } from "./shared/ListCard";
 import { OfficialListCard } from "./shared/OfficialListCard";
 import { OfficialBadge } from "./shared/OfficialBadge";
@@ -54,7 +53,6 @@ export default function CommunityDiscover() {
   return (
     <div style={{ background: C.bg, minHeight: "100vh", color: C.text }}>
       <Grain />
-      <Navbar user={currentUser} />
       
       <CreateListModal
         open={modalOpen}

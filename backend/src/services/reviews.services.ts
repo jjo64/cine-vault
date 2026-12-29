@@ -470,6 +470,8 @@ export const crearComentarioService = async (
     data.content
   )
 
+  await invalidateResenaCache(resena.movie_id)
+
   // Emisión de notificación social si el comentario no es del propio autor de la reseña
   if (resena.user_id !== userId) {
     await emitirNotificacionService({
@@ -508,7 +510,11 @@ export const actualizarComentarioService = async (
     throw new ForbiddenError("No tienes permiso para editar este comentario")
   }
 
-  return reviewsRepository.updateComment(commentId, data.content)
+  const updated = await reviewsRepository.updateComment(commentId, data.content)
+  if ((comentario as any).reviews?.movie_id) {
+    await invalidateResenaCache((comentario as any).reviews.movie_id)
+  }
+  return updated
 }
 
 /**
@@ -526,6 +532,9 @@ export const eliminarComentarioService = async (
   }
 
   await reviewsRepository.deleteComment(commentId)
+  if ((comentario as any).reviews?.movie_id) {
+    await invalidateResenaCache((comentario as any).reviews.movie_id)
+  }
 }
 
 /**

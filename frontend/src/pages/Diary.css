@@ -1,6 +1,6 @@
 .diary-navbar {
   position: sticky;
-  top: 0;
+  top: var(--nav-height, 64px);
   z-index: 100;
   background: rgba(8, 8, 8, 0.97);
   backdrop-filter: blur(20px);

@@ -32,7 +32,6 @@ import {
 import { buildMovieSchema } from "../utils/seo/buildMovieSchema";
 import {
   C,
-  SERIF,
   SANS,
   TMDB_BASE,
   SIZES,
@@ -158,17 +157,44 @@ export default function MovieDetailPage() {
   if (loading) {
     return (
       <div
+        aria-busy="true"
+        aria-label="Cargando película"
         style={{
           minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
           background: C.bg,
-          color: C.textSoft,
-          fontFamily: SERIF,
-          fontStyle: "italic",
+          paddingTop: 64,
         }}
       >
-        Cargando película...
+        <div
+          style={{
+            height: 380,
+            background: "linear-gradient(180deg, #141414 0%, #080808 100%)",
+            borderBottom: `1px solid ${C.border}`,
+          }}
+        />
+        <div
+          style={{
+            maxWidth: 1160,
+            margin: "-80px auto 0",
+            padding: "0 clamp(16px, 4vw, 48px) 64px",
+            display: "grid",
+            gridTemplateColumns: "minmax(140px, 200px) 1fr",
+            gap: 32,
+          }}
+        >
+          <div
+            style={{
+              aspectRatio: "2/3",
+              background: "#141414",
+              border: `1px solid ${C.border}`,
+            }}
+          />
+          <div style={{ display: "grid", gap: 14, alignContent: "start", paddingTop: 24 }}>
+            <div style={{ height: 42, width: "60%", background: "#161616" }} />
+            <div style={{ height: 18, width: "35%", background: "#121212" }} />
+            <div style={{ height: 96, width: "90%", background: "#111111", marginTop: 12 }} />
+          </div>
+        </div>
       </div>
     );
   }

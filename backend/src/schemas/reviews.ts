@@ -11,7 +11,7 @@ import { z } from "zod"
 /** Validador de rating: numérico entre 1 y 5, con saltos de 0.5 */
 const ratingStep = z.coerce
   .number({ error: "El rating debe ser un valor numérico" })
-  .min(1, "La calificación mínima es 1 estrella")
+  .min(0.5, "La calificación mínima es 0.5 estrellas")
   .max(5, "La calificación máxima es 5 estrellas")
   .refine((n) => Number.isFinite(n) && (n * 2) % 1 === 0, {
     message: "La calificación debe progresar en incrementos de 0.5",
@@ -91,21 +91,22 @@ export const crearResenaSchema = z
   .superRefine((data, ctx) => {
     const mode = data.mode || "RAPIDO"
     const content = (data.content || "").trim()
+    const hasDimensionRating = [
+      data.rating_direccion,
+      data.rating_guion,
+      data.rating_fotografia,
+      data.rating_actuaciones,
+      data.rating_banda_sonora,
+    ].some((value) => typeof value === "number" && value > 0)
 
-    // Reglas Modo RÁPIDO: Enfoque micro-blogging
+    // Reglas Modo RÁPIDO: permite calificación, reflexión breve o ambas
     if (mode === "RAPIDO") {
-      if (!data.rating) {
+      if (!data.rating && !content && !hasDimensionRating) {
         ctx.addIssue({
           code: "custom",
           path: ["rating"],
-          message: "En el modo 'Rápido', la calificación es obligatoria",
-        })
-      }
-      if (!content) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["content"],
-          message: "Debe incluir al menos una reflexión breve en modo 'Rápido'",
+          message:
+            "En el modo 'Rápido', incluye una calificación o una reflexión breve",
         })
       }
       if (content.length > 280) {
@@ -117,12 +118,19 @@ export const crearResenaSchema = z
       }
     }
 
-    // Reglas Modo ESTÁNDAR: Enfoque reseña tradicional
-    if (mode === "ESTANDAR" && !data.veredicto?.trim()) {
+    // Reglas Modo ESTÁNDAR: reseña tradicional (veredicto opcional para no bloquear logs rápidos)
+    if (
+      mode === "ESTANDAR" &&
+      !content &&
+      !data.rating &&
+      !data.veredicto?.trim() &&
+      !hasDimensionRating
+    ) {
       ctx.addIssue({
         code: "custom",
-        path: ["veredicto"],
-        message: "El modo 'Estándar' requiere un veredicto sintético final",
+        path: ["content"],
+        message:
+          "En el modo 'Estándar', incluye una reseña, veredicto o calificación",
       })
     }
 

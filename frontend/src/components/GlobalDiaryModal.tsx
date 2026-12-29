@@ -175,36 +175,91 @@ export const GlobalDiaryModal: React.FC<GlobalDiaryModalProps> = ({ user }) => {
     if (!token || !selectedMovie) return;
     setReviewLogSaving(true);
     try {
-      const payload = {
-        mode: reviewLogForm.mode,
-        content: reviewLogForm.text.trim() || undefined,
-        rating: reviewLogForm.rating > 0 ? reviewLogForm.rating : undefined,
-        veredicto: reviewLogForm.veredicto.trim() || undefined,
-        rating_direccion: reviewLogForm.dimensions.direccion || undefined,
-        rating_guion: reviewLogForm.dimensions.guion || undefined,
-        rating_fotografia: reviewLogForm.dimensions.fotografia || undefined,
-        rating_actuaciones: reviewLogForm.dimensions.actuaciones || undefined,
-        rating_banda_sonora: reviewLogForm.dimensions.bandaSonora || undefined,
-        cita_dialogo: reviewLogForm.citaDialogo.trim() || undefined,
-        cita_personaje: reviewLogForm.citaPersonaje.trim() || undefined,
-        timestamps: reviewLogForm.timestamps.filter(
-          (t) => t.minuto && t.descripcion,
-        ),
-        contiene_spoilers: reviewLogForm.contieneSpoilers,
-      };
+      const trimmedText = reviewLogForm.text.trim();
+      const trimmedVeredicto = reviewLogForm.veredicto.trim();
+      const trimmedQuote = reviewLogForm.citaDialogo.trim();
+      const trimmedCharacter = reviewLogForm.citaPersonaje.trim();
+      const validTimestamps = reviewLogForm.timestamps
+        .filter((t) => t.minuto.trim() && t.descripcion.trim())
+        .map((t) => ({
+          minuto: t.minuto.trim(),
+          descripcion: t.descripcion.trim(),
+        }));
+      const hasDimensions = Object.values(reviewLogForm.dimensions).some(
+        (v) => Number(v) > 0,
+      );
+      const hasRating = reviewLogForm.rating > 0;
+      const hasReviewData = Boolean(
+        trimmedText ||
+          trimmedVeredicto ||
+          trimmedQuote ||
+          validTimestamps.length > 0 ||
+          hasDimensions ||
+          hasRating,
+      );
 
-      await createReview(token, {
-        movie_id: selectedMovie.id,
-        media_type: selectedMediaType,
-        ...payload,
-      });
+      if (
+        reviewLogForm.mode === "CRITICO" &&
+        hasReviewData &&
+        trimmedText.length < 500
+      ) {
+        const { notify } = await import("../lib/notify");
+        notify.error("El modo Crítico requiere al menos 500 caracteres.");
+        return;
+      }
 
-      await addToDiary(token, selectedMovie.id, reviewLogForm.seenDate, selectedMediaType).catch(() => {});
-      
+      if (hasReviewData) {
+        const payload = {
+          mode: reviewLogForm.mode,
+          content: trimmedText || undefined,
+          rating: hasRating ? reviewLogForm.rating : undefined,
+          veredicto: trimmedVeredicto || undefined,
+          rating_direccion: reviewLogForm.dimensions.direccion || undefined,
+          rating_guion: reviewLogForm.dimensions.guion || undefined,
+          rating_fotografia: reviewLogForm.dimensions.fotografia || undefined,
+          rating_actuaciones: reviewLogForm.dimensions.actuaciones || undefined,
+          rating_banda_sonora: reviewLogForm.dimensions.bandaSonora || undefined,
+          cita_dialogo: trimmedQuote || undefined,
+          cita_personaje: trimmedCharacter || undefined,
+          timestamps: validTimestamps.length > 0 ? validTimestamps : undefined,
+          contiene_spoilers: reviewLogForm.contieneSpoilers,
+        };
+
+        await createReview(token, {
+          movie_id: selectedMovie.id,
+          media_type: selectedMediaType,
+          ...payload,
+        });
+      }
+
+      try {
+        await addToDiary(token, selectedMovie.id, reviewLogForm.seenDate, selectedMediaType);
+      } catch (diaryErr) {
+        const diaryMsg =
+          diaryErr instanceof Error ? diaryErr.message : String(diaryErr || "");
+        if (!diaryMsg.includes("Ya registraste") && !hasReviewData) {
+          throw diaryErr;
+        }
+      }
+
+      const { notify } = await import("../lib/notify");
+      notify.success(
+        hasReviewData ? "Reseña y log guardados." : "Entrada añadida al diario.",
+      );
       setReviewLogOpen(false);
       window.dispatchEvent(new CustomEvent("diary-updated"));
     } catch (err) {
       console.error("Error al guardar log", err);
+      const raw = err instanceof Error ? err.message : String(err || "");
+      let msg = "No se pudo guardar el registro.";
+      try {
+        const parsed = JSON.parse(raw);
+        msg = parsed?.error?.message || parsed?.message || msg;
+      } catch {
+        if (raw.trim()) msg = raw.trim();
+      }
+      const { notify } = await import("../lib/notify");
+      notify.error(msg);
     } finally {
       setReviewLogSaving(false);
     }

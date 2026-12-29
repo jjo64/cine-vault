@@ -6,7 +6,6 @@ import { useMembersData } from "../hooks/useMembersData";
 import { useMembersActions } from "../hooks/useMembersActions";
 import { useMembersEnrich } from "../hooks/useMembersEnrich";
 import { Grain } from "../../../components/shared/Grain";
-import { Navbar } from "./Navbar/Navbar";
 import { LoadingState } from "./LoadingState/LoadingState";
 import { EmptyStateBanner } from "./EmptyStateBanner/EmptyStateBanner";
 import { FeaturedCard } from "./FeaturedCard/FeaturedCard";
@@ -72,7 +71,6 @@ export const Members: React.FC = () => {
   return (
     <div className={styles.pageContainer}>
       <Grain />
-      <Navbar />
 
       <div className={styles.pageContent}>
         {/* ── PAGE HEADER ── */}

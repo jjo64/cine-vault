@@ -1,6 +1,7 @@
 .pageContainer {
   min-height: 100vh;
   background: #080808;
+  padding-top: var(--nav-height, 64px);
   padding-bottom: 80px;
   font-family: 'Syne', sans-serif;
   color: #e2e2e2;
@@ -9,7 +10,7 @@
 
 .navbar {
   position: sticky;
-  top: 0;
+  top: var(--nav-height, 64px);
   z-index: 100;
   background: rgba(8, 8, 8, 0.97);
   backdrop-filter: blur(20px);

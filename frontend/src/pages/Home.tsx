@@ -1,66 +1,53 @@
 // import TextType from './TextType';
-import { useEffect, useState } from "react";
 import Landing from "../components/Landing";
 import { HomeLoggedPage as HomeLogged } from "@/features/home";
-import { getCurrentUser } from "../services/authServices";
+import { useAuthStore } from "../store/useAuthStore";
 import { SeoHead } from "../components/SeoHead";
 import { buildWebSiteSchema } from "../utils/seo/buildMovieSchema";
 
-interface User {
-  username: string;
-}
-
 const Home: React.FC = () => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const user = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.authReady);
 
-  useEffect(() => {
-    let alive = true;
-    let authEpoch = 0;
-
-    async function fetchUser(epoch: number) {
-      try {
-        const currentUser = await getCurrentUser();
-        if (alive && epoch === authEpoch) {
-          setUser(currentUser);
-        }
-      } catch {
-        if (alive && epoch === authEpoch) {
-          setUser(null);
-        }
-      } finally {
-        if (alive && epoch === authEpoch) {
-          setLoading(false);
-        }
-      }
-    }
-
-    const onAuthChange = (event: Event) => {
-      const authEvent = event as CustomEvent<{ authenticated?: boolean }>;
-      if (authEvent.detail?.authenticated === false) {
-        authEpoch += 1;
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      authEpoch += 1;
-      const currentEpoch = authEpoch;
-      setLoading(true);
-      fetchUser(currentEpoch);
-    };
-
-    window.addEventListener("auth-state-changed", onAuthChange);
-    authEpoch += 1;
-    fetchUser(authEpoch);
-
-    return () => {
-      alive = false;
-      window.removeEventListener("auth-state-changed", onAuthChange);
-    };
-  }, []);
-
-  if (loading) return <p>Cargando...</p>;
+  if (!authReady) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label="Cargando CineVault"
+        style={{
+          minHeight: "100vh",
+          background: "#080808",
+          padding: "96px clamp(16px, 4vw, 52px) 48px",
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1200,
+            margin: "0 auto",
+            display: "grid",
+            gap: 20,
+          }}
+        >
+          <div
+            style={{
+              height: 44,
+              width: "min(360px, 70%)",
+              background: "linear-gradient(90deg, #111111 25%, #1a1a1a 50%, #111111 75%)",
+              border: "1px solid #1f1f1f",
+            }}
+          />
+          <div
+            style={{
+              height: 240,
+              width: "100%",
+              background: "linear-gradient(90deg, #111111 25%, #181818 50%, #111111 75%)",
+              border: "1px solid #1f1f1f",
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>

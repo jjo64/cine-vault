@@ -1,16 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import SeoManager from "./components/SeoManager";
 import { SocketProvider } from "./context/SocketContext";
-import {
-  getStoredAccessToken,
-  refreshAccessToken,
-} from "./services/authServices";
 import { BottomNav } from "./components/BottomNav";
 import AuthenticatedNavbar from "./components/AuthenticatedNavbar";
 //import { ModernNavbar } from "./components/layout/ModernNavbar";
-import { getCurrentUser, type AuthUser } from "./services/authServices";
 import { GlobalDiaryModal } from "./components/GlobalDiaryModal";
+import { useAuthStore } from "./store/useAuthStore";
 import "./App.css";
 
 const Home = lazy(() => import("./pages/Home"));
@@ -79,7 +75,9 @@ const AdvancedStatsPage = lazy(() => import("./pages/AdvancedStats"));
 function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const location = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const bootstrap = useAuthStore((s) => s.bootstrap);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -96,71 +94,10 @@ function App() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    let refreshTimerId: number | null = null;
+    void bootstrap();
+  }, [bootstrap]);
 
-    const scheduleSilentRefresh = () => {
-      if (refreshTimerId !== null) return;
-      // Access token expira en 15 min; lo renovamos cada 12 min.
-      refreshTimerId = window.setInterval(
-        () => {
-          refreshAccessToken().catch(() => null);
-        },
-        12 * 60 * 1000,
-      );
-    };
-
-    const fetchUser = async () => {
-      try {
-        const currentUser = await getCurrentUser();
-        setUser(currentUser);
-      } catch {
-        setUser(null);
-      }
-    };
-
-    const onAuthChange = (event: Event) => {
-      const authEvent = event as CustomEvent<{ authenticated?: boolean }>;
-      if (authEvent.detail?.authenticated === false) {
-        setUser(null);
-        return;
-      }
-      fetchUser();
-    };
-
-    window.addEventListener("auth-state-changed", onAuthChange);
-
-    const bootstrapSession = async () => {
-      const existing = getStoredAccessToken();
-      if (existing) {
-        scheduleSilentRefresh();
-        await fetchUser();
-        return;
-      }
-
-      const refreshed = await refreshAccessToken().catch(() => null);
-      if (!active) return;
-
-      if (refreshed) {
-        scheduleSilentRefresh();
-      } else if (refreshTimerId !== null) {
-        window.clearInterval(refreshTimerId);
-        refreshTimerId = null;
-      }
-
-      fetchUser();
-    };
-
-    bootstrapSession();
-
-    return () => {
-      active = false;
-      window.removeEventListener("auth-state-changed", onAuthChange);
-      if (refreshTimerId !== null) {
-        window.clearInterval(refreshTimerId);
-      }
-    };
-  }, []);
+  const isGuestLanding = location.pathname === "/" && !user;
 
   return (
     <SocketProvider>
@@ -180,7 +117,7 @@ function App() {
         }
       >
         <SeoManager />
-        <AuthenticatedNavbar user={user} />
+        {!isGuestLanding && <AuthenticatedNavbar user={user} />}
         {/* <ModernNavbar user={user} /> */}
         <Routes>
           <Route path="/" element={<Home />} />

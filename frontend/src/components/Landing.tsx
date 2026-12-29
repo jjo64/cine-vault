@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import InfiniteSlider from "./InfiniteSlider";
 import { createSlug } from "../utils/stringUtils";
-import { getCurrentUser } from "../services/authServices";
+import { useAuthStore } from "../store/useAuthStore";
 import { resolveNavPathWithFallback } from "../lib/navigation";
 import "./Landing.css";
 
@@ -104,21 +104,6 @@ function Img({
   );
 }
 
-function GrainOverlay() {
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        pointerEvents: "none",
-        zIndex: 1000,
-        backgroundImage:
-          "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E\")",
-        opacity: 0.4,
-      }}
-    />
-  );
-}
 
 function Stars({ rating, size = 11 }: { rating: number; size?: number }) {
   return (
@@ -316,40 +301,9 @@ function FilmCardMini({
 
 function Navbar() {
   const navigate = useNavigate();
-  const [viewerUsername, setViewerUsername] = useState<string | null>(null);
+  const viewerUsername = useAuthStore((s) => s.user?.username ?? null);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    let alive = true;
-
-    getCurrentUser()
-      .then((user) => {
-        if (!alive) return;
-        setViewerUsername(user.username);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setViewerUsername(null);
-      });
-
-    const onAuthChange = (event: Event) => {
-      const authEvent = event as CustomEvent<{ authenticated?: boolean }>;
-      if (authEvent.detail?.authenticated === false) {
-        setViewerUsername(null);
-        return;
-      }
-
-      getCurrentUser()
-        .then((user) => setViewerUsername(user.username))
-        .catch(() => setViewerUsername(null));
-    };
-
-    window.addEventListener("auth-state-changed", onAuthChange);
-    return () => {
-      alive = false;
-      window.removeEventListener("auth-state-changed", onAuthChange);
-    };
-  }, []);
 
   const [scrolled, setScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -359,7 +313,7 @@ function Navbar() {
 
   useEffect(() => {
     const handler = () => setScrolled(window.scrollY > 40);
-    window.addEventListener("scroll", handler);
+    window.addEventListener("scroll", handler, { passive: true });
     return () => window.removeEventListener("scroll", handler);
   }, []);
 
@@ -404,11 +358,11 @@ function Navbar() {
   }, []);
 
   const visibleResults = useMemo(
-    () => searchResults.slice(0, 6),
-    [searchResults],
+    () => (debouncedQuery ? searchResults.slice(0, 6) : []),
+    [debouncedQuery, searchResults],
   );
   const navLinks = viewerUsername
-    ? ["Sign in", "Create account", "Films", "Lists", "Members", "Journal"]
+    ? ["Diario", "Feed", "Films", "Lists", "Members"]
     : ["Sign in", "Create account", "Films", "Lists", "Members"];
   const visibleNavLinks = navLinks;
 
@@ -425,277 +379,354 @@ function Navbar() {
     navigate(`/movie/${item.id}-${createSlug(label)}`);
   };
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, ease: "easeOut" }}
-      className={`landing-navbar ${menuOpen ? "landing-menu-open" : ""}`}
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 200,
-        display: "grid",
-        gridTemplateColumns: "auto 1fr auto",
-        alignItems: "center",
-        background: scrolled ? "rgba(8,8,8,0.97)" : "rgba(8,8,8,0.6)",
-        backdropFilter: "blur(20px)",
-        borderBottom: scrolled
-          ? `1px solid ${C.border}`
-          : "1px solid transparent",
-        transition: "background 0.4s, border-color 0.4s",
-      }}
-    >
-      <Link
-        className="landing-logo"
-        to="/"
+    <>
+      <motion.nav
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, ease: "easeOut" }}
+        className={`landing-navbar ${menuOpen ? "landing-menu-open" : ""}`}
         style={{
-          fontFamily: SERIF,
-          fontSize: 21,
-          fontWeight: 500,
-          letterSpacing: "0.13em",
-          textTransform: "uppercase",
-          color: C.text,
-          textDecoration: "none",
-          lineHeight: 1,
-        }}
-      >
-        Cine<span style={{ color: C.accent }}>Vault</span>
-      </Link>
-
-      <ul
-        className="landing-desktop-links landing-nav-links"
-        style={{
-          display: "flex",
-          listStyle: "none",
-          margin: 0,
-          padding: 0,
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 1000,
+          display: "grid",
+          gridTemplateColumns: "auto 1fr auto",
           alignItems: "center",
-          left: "3%",
-          position: "relative",
+          background: scrolled ? "rgba(8,8,8,0.97)" : "rgba(8,8,8,0.78)",
+          backdropFilter: "blur(18px)",
+          WebkitBackdropFilter: "blur(18px)",
+          borderBottom: scrolled
+            ? `1px solid ${C.border}`
+            : "1px solid rgba(255,255,255,0.06)",
+          transition: "background 0.4s, border-color 0.4s",
         }}
       >
-        {visibleNavLinks.map((link) => (
-          <li key={link}>
-            {link === "Sign in" || link === "Create account" ? (
-              <button
-                onClick={() => {
-                  window.dispatchEvent(
-                    new CustomEvent("open-auth-modal", {
-                      detail: {
-                        mode: link === "Create account" ? "register" : "login",
-                      },
-                    }),
-                  );
-                }}
-                style={{
-                  fontFamily: SANS,
-                  fontSize: 12,
-                  letterSpacing: "0.16em",
-                  textTransform: "uppercase",
-                  color: C.text,
-                  textDecoration: "none",
-                  border: "none",
-                  background: "none",
-                  cursor: "pointer",
-                  padding: 0,
-                }}
-              >
-                {link}
-              </button>
-            ) : (
-              <button
-                onClick={() => navigate(resolveNavPathWithFallback(link))}
-                style={{
-                  fontFamily: SANS,
-                  fontSize: 12,
-                  letterSpacing: "0.16em",
-                  textTransform: "uppercase",
-                  color: C.text,
-                  textDecoration: "none",
-                  border: "none",
-                  background: "none",
-                  cursor: "pointer",
-                  padding: 0,
-                }}
-              >
-                {link}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      <div className="landing-nav-right">
-        <div
-          ref={containerRef}
-          className={`landing-search ${menuOpen ? "landing-search-compressed" : ""}`}
-          style={{ position: "relative" }}
+        <Link
+          className="landing-logo"
+          to="/"
+          style={{
+            fontFamily: SERIF,
+            fontSize: 21,
+            fontWeight: 500,
+            letterSpacing: "0.13em",
+            textTransform: "uppercase",
+            color: C.text,
+            textDecoration: "none",
+            lineHeight: 1,
+          }}
         >
-          <div
-            className="landing-search-shell"
-            style={{
-              height: 40,
-              borderRadius: 999,
-              border: `1px solid ${C.border}`,
-              background: "rgba(255,255,255,0.14)",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "0 12px 0 14px",
-            }}
-          >
-            <input
-              placeholder="Buscar"
-              value={searchQuery}
-              onFocus={() => setIsSearchFocused(true)}
-              onChange={(event) => {
-                const nextValue = event.target.value;
-                setSearchQuery(nextValue);
-                if (!nextValue.trim()) {
-                  setSearchResults([]);
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && searchQuery.trim()) {
-                  navigate(
-                    `/search?q=${encodeURIComponent(searchQuery.trim())}`,
-                  );
-                  setIsSearchFocused(false);
-                }
-              }}
-              style={{
-                width: "100%",
-                border: "none",
-                outline: "none",
-                background: "transparent",
-                color: C.text,
-                fontFamily: SANS,
-                letterSpacing: "0.04em",
-              }}
-            />
-            <button
-              onClick={() => {
-                if (!searchQuery.trim()) return;
-                navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-                setIsSearchFocused(false);
-              }}
-              aria-label="Buscar"
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: C.textSoft,
-                display: "grid",
-                placeItems: "center",
-                padding: 0,
-              }}
-            >
-              <Search size={16} />
-            </button>
-          </div>
+          Cine<span style={{ color: C.accent }}>Vault</span>
+        </Link>
 
-          {isSearchFocused && searchQuery.trim() && (
-            <div
-              className="landing-search-dropdown"
-              style={{
-                position: "absolute",
-                top: 46,
-                right: 0,
-                width: "min(92vw, 420px)",
-                border: `1px solid ${C.border}`,
-                background: "rgba(8,8,8,0.98)",
-                borderRadius: 6,
-                overflow: "hidden",
-                maxHeight: "65vh",
-                overflowY: "auto",
-              }}
-            >
-              {visibleResults.length > 0 ? (
-                visibleResults.map((movie) => (
-                  <button
-                    key={movie.id}
-                    onClick={() => {
-                      navigateByType(movie);
-                      setIsSearchFocused(false);
-                      setSearchQuery("");
-                    }}
-                    style={{
-                      width: "100%",
-                      border: "none",
-                      background: "transparent",
-                      borderBottom: `1px solid ${C.border}`,
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: 10,
-                      textAlign: "left",
-                      color: C.text,
-                    }}
-                  >
-                    <Img
-                      src={
-                        movie.media_type === "person"
-                          ? movie.profile_path
-                            ? `https://image.tmdb.org/t/p/w92${movie.profile_path}`
-                            : "/no-poster.svg"
-                          : movie.poster_path
-                            ? `https://image.tmdb.org/t/p/w92${movie.poster_path}`
-                            : "/no-poster.svg"
-                      }
-                      alt={movie.title || movie.name || "Sin titulo"}
-                      style={{ width: 30, height: 46, objectFit: "cover" }}
-                    />
-                    <span
-                      className="landing-search-title"
-                      style={{
-                        fontFamily: SANS,
-                        fontSize: 13,
-                        letterSpacing: "0.04em",
-                      }}
-                    >
-                      {movie.title || movie.name || "Sin titulo"}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <div
+        <ul
+          className="landing-desktop-links landing-nav-links"
+          style={{
+            display: "flex",
+            listStyle: "none",
+            margin: 0,
+            padding: 0,
+            alignItems: "center",
+            left: "3%",
+            position: "relative",
+          }}
+        >
+          {visibleNavLinks.map((link) => (
+            <li key={link}>
+              {link === "Sign in" || link === "Create account" ? (
+                <button
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("open-auth-modal", {
+                        detail: {
+                          mode: link === "Create account" ? "register" : "login",
+                        },
+                      }),
+                    );
+                  }}
                   style={{
-                    padding: 12,
                     fontFamily: SANS,
-                    fontSize: 11,
-                    color: C.textSoft,
-                    letterSpacing: "0.08em",
+                    fontSize: 12,
+                    letterSpacing: "0.16em",
                     textTransform: "uppercase",
+                    color: C.text,
+                    textDecoration: "none",
+                    border: "none",
+                    background: "none",
+                    cursor: "pointer",
+                    padding: 0,
                   }}
                 >
-                  Sin resultados
-                </div>
+                  {link}
+                </button>
+              ) : (
+                <button
+                  onClick={() => navigate(resolveNavPathWithFallback(link))}
+                  style={{
+                    fontFamily: SANS,
+                    fontSize: 12,
+                    letterSpacing: "0.16em",
+                    textTransform: "uppercase",
+                    color: C.text,
+                    textDecoration: "none",
+                    border: "none",
+                    background: "none",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  {link}
+                </button>
               )}
-            </div>
-          )}
-        </div>
-        <div className="landing-mobile-menu" style={{ position: "relative" }}>
-          <button
-            onClick={() => {
-              setMenuOpen((value) => {
-                const next = !value;
-                if (next) setIsSearchFocused(false);
-                return next;
-              });
-            }}
-            className="landing-mobile-menu-btn"
-            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            </li>
+          ))}
+        </ul>
+
+        <div className="landing-nav-right">
+          <div
+            ref={containerRef}
+            className={`landing-search ${menuOpen ? "landing-search-compressed" : ""}`}
+            style={{ position: "relative" }}
           >
-            {menuOpen ? <X size={16} /> : <Menu size={16} />}
-          </button>
-          {menuOpen && (
-            <div className="landing-mobile-menu-panel">
+            <div
+              className="landing-search-shell"
+              style={{
+                height: 40,
+                borderRadius: 999,
+                border: `1px solid ${C.border}`,
+                background: "rgba(255,255,255,0.14)",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "0 12px 0 14px",
+              }}
+            >
+              <input
+                placeholder="Buscar"
+                value={searchQuery}
+                onFocus={() => setIsSearchFocused(true)}
+                onChange={(event) => {
+                  const nextValue = event.target.value;
+                  setSearchQuery(nextValue);
+                  if (!nextValue.trim()) {
+                    setSearchResults([]);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && searchQuery.trim()) {
+                    navigate(
+                      `/search?q=${encodeURIComponent(searchQuery.trim())}`,
+                    );
+                    setIsSearchFocused(false);
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  color: C.text,
+                  fontFamily: SANS,
+                  letterSpacing: "0.04em",
+                }}
+              />
+              <button
+                onClick={() => {
+                  if (!searchQuery.trim()) return;
+                  navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+                  setIsSearchFocused(false);
+                }}
+                aria-label="Buscar"
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  color: C.textSoft,
+                  display: "grid",
+                  placeItems: "center",
+                  padding: 0,
+                }}
+              >
+                <Search size={16} />
+              </button>
+            </div>
+
+            {isSearchFocused && searchQuery.trim() && (
+              <div
+                className="landing-search-dropdown"
+                style={{
+                  position: "absolute",
+                  top: 46,
+                  right: 0,
+                  width: "min(92vw, 420px)",
+                  border: `1px solid ${C.border}`,
+                  background: "rgba(8,8,8,0.98)",
+                  borderRadius: 6,
+                  overflow: "hidden",
+                  maxHeight: "65vh",
+                  overflowY: "auto",
+                }}
+              >
+                {visibleResults.length > 0 ? (
+                  visibleResults.map((movie) => (
+                    <button
+                      key={movie.id}
+                      onClick={() => {
+                        navigateByType(movie);
+                        setIsSearchFocused(false);
+                        setSearchQuery("");
+                      }}
+                      style={{
+                        width: "100%",
+                        border: "none",
+                        background: "transparent",
+                        borderBottom: `1px solid ${C.border}`,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: 10,
+                        textAlign: "left",
+                        color: C.text,
+                      }}
+                    >
+                      <Img
+                        src={
+                          movie.media_type === "person"
+                            ? movie.profile_path
+                              ? `https://image.tmdb.org/t/p/w92${movie.profile_path}`
+                              : "/no-poster.svg"
+                            : movie.poster_path
+                              ? `https://image.tmdb.org/t/p/w92${movie.poster_path}`
+                              : "/no-poster.svg"
+                        }
+                        alt={movie.title || movie.name || "Sin titulo"}
+                        style={{ width: 30, height: 46, objectFit: "cover" }}
+                      />
+                      <span
+                        className="landing-search-title"
+                        style={{
+                          fontFamily: SANS,
+                          fontSize: 13,
+                          letterSpacing: "0.04em",
+                        }}
+                      >
+                        {movie.title || movie.name || "Sin titulo"}
+                      </span>
+                    </button>
+                  ))
+                ) : (
+                  <div
+                    style={{
+                      padding: 12,
+                      fontFamily: SANS,
+                      fontSize: 11,
+                      color: C.textSoft,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    Sin resultados
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="landing-mobile-menu">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen((value) => {
+                  const next = !value;
+                  if (next) setIsSearchFocused(false);
+                  return next;
+                });
+              }}
+              className="landing-mobile-menu-btn"
+              aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </div>
+      </motion.nav>
+
+      {menuOpen && (
+        <>
+          <div
+            className="landing-mobile-backdrop"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            className="landing-mobile-menu-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú de navegación"
+          >
+            <form
+              className="landing-mobile-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!searchQuery.trim()) return;
+                navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+                setMenuOpen(false);
+              }}
+            >
+              <input
+                type="text"
+                placeholder="Buscar películas, series, personas..."
+                value={searchQuery}
+                onChange={(event) => {
+                  const nextValue = event.target.value;
+                  setSearchQuery(nextValue);
+                  if (!nextValue.trim()) {
+                    setSearchResults([]);
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  color: C.text,
+                  fontFamily: SANS,
+                  fontSize: 14,
+                }}
+              />
+              <button
+                type="submit"
+                aria-label="Buscar"
+                style={{
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  color: C.textSoft,
+                  display: "grid",
+                  placeItems: "center",
+                  padding: 2,
+                }}
+              >
+                <Search size={16} />
+              </button>
+            </form>
+
+            <div className="landing-mobile-links">
               {navLinks.map((link) => (
                 <button
+                  type="button"
                   key={link}
                   onClick={() => {
                     if (link === "Sign in" || link === "Create account") {
@@ -718,10 +749,10 @@ function Navbar() {
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      </div>
-    </motion.nav>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -961,7 +992,15 @@ function Hero() {
   );
 }
 
-function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
+function SectionHeader({
+  eyebrow,
+  title,
+  to = "/films",
+}: {
+  eyebrow: string;
+  title: string;
+  to?: string;
+}) {
   return (
     <div
       style={{
@@ -997,8 +1036,8 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
           {title}
         </h2>
       </div>
-      <a
-        href="#"
+      <Link
+        to={to}
         style={{
           fontFamily: SANS,
           fontSize: 11,
@@ -1012,7 +1051,7 @@ function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
         }}
       >
         Ver todas <ChevronRight size={12} />
-      </a>
+      </Link>
     </div>
   );
 }
@@ -1021,10 +1060,12 @@ function MovieGridSection({
   endpoint,
   eyebrow,
   title,
+  to = "/films",
 }: {
   endpoint: string;
   eyebrow: string;
   title: string;
+  to?: string;
 }) {
   const [movies, setMovies] = useState<ApiMovie[]>([]);
 
@@ -1061,7 +1102,7 @@ function MovieGridSection({
         viewport={{ once: true }}
         transition={{ duration: 0.7 }}
       >
-        <SectionHeader eyebrow={eyebrow} title={title} />
+        <SectionHeader eyebrow={eyebrow} title={title} to={to} />
       </motion.div>
       <div className="landing-movies-grid">
         {movies.map((movie, i) => (
@@ -1409,21 +1450,29 @@ function NightFeature() {
                   marginTop: 14,
                 }}
               >
-                <Link
-                  to="/profile"
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("open-auth-modal", {
+                        detail: { mode: "register" },
+                      }),
+                    )
+                  }
                   style={{
                     padding: "8px 18px",
                     background: C.accent,
                     color: C.bg,
+                    border: "none",
+                    cursor: "pointer",
                     fontFamily: SANS,
                     fontSize: 10,
                     letterSpacing: "0.16em",
                     textTransform: "uppercase",
-                    textDecoration: "none",
                   }}
                 >
-                  Marcar como vista
-                </Link>
+                  Probar esta noche
+                </button>
                 <div
                   style={{
                     fontSize: 11,
@@ -1825,25 +1874,40 @@ function FinalCTA() {
   );
 }
 
+type FooterLinkItem =
+  | { label: string; to: string }
+  | { label: string; authMode: "login" | "register" };
+
 function Footer() {
-  const cols = [
+  const cols: Array<{ title: string; links: FooterLinkItem[] }> = [
     {
       title: "Explorar",
-      links: ["Films", "Directores", "Listas", "Journal", "Miembros"],
+      links: [
+        { label: "Films", to: "/films" },
+        { label: "Feed", to: "/feed" },
+        { label: "Listas", to: "/lists" },
+        { label: "Arcos", to: "/arcos" },
+        { label: "Miembros", to: "/members" },
+      ],
     },
     {
       title: "Tu cuenta",
       links: [
-        "Iniciar sesion",
-        "Crear cuenta",
-        "El Vault",
-        "Watchlist",
-        "Reseñas",
+        { label: "Iniciar sesión", authMode: "login" },
+        { label: "Crear cuenta", authMode: "register" },
+        { label: "El Vault", to: "/vault" },
+        { label: "Diario", to: "/diary" },
+        { label: "Esta noche", to: "/for-you" },
       ],
     },
     {
       title: "CineVault",
-      links: ["Quienes somos", "Manifiesto", "Prensa", "Contacto", "API"],
+      links: [
+        { label: "Cómo funciona", to: "/#como-funciona" },
+        { label: "Mentiras cinéfilas", to: "/mentiras" },
+        { label: "Planes", to: "/pricing" },
+        { label: "Buscar", to: "/search" },
+      ],
     },
   ];
 
@@ -1917,20 +1981,45 @@ function Footer() {
                 gap: 12,
               }}
             >
-              {col.links.map((link) => (
-                <li key={link}>
-                  <a
-                    href={`/${link.toLowerCase()}`}
-                    style={{
-                      fontFamily: SANS,
-                      fontSize: 12,
-                      color: C.textSoft,
-                      textDecoration: "none",
-                      letterSpacing: "0.06em",
-                    }}
-                  >
-                    {link}
-                  </a>
+              {col.links.map((item) => (
+                <li key={item.label}>
+                  {"authMode" in item ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent("open-auth-modal", {
+                            detail: { mode: item.authMode },
+                          }),
+                        )
+                      }
+                      style={{
+                        fontFamily: SANS,
+                        fontSize: 12,
+                        color: C.textSoft,
+                        background: "none",
+                        border: "none",
+                        padding: 0,
+                        cursor: "pointer",
+                        letterSpacing: "0.06em",
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ) : (
+                    <Link
+                      to={item.to}
+                      style={{
+                        fontFamily: SANS,
+                        fontSize: 12,
+                        color: C.textSoft,
+                        textDecoration: "none",
+                        letterSpacing: "0.06em",
+                      }}
+                    >
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1953,10 +2042,14 @@ function Footer() {
           'Toda gran coleccion empieza con una.'
         </div>
         <div className="landing-footer-bottom-links">
-          {["Terminos", "Privacidad", "Cookies"].map((item) => (
-            <a
-              key={item}
-              href="#"
+          {[
+            { label: "Films", to: "/films" },
+            { label: "Arcos", to: "/arcos" },
+            { label: "Planes", to: "/pricing" },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              to={item.to}
               style={{
                 fontFamily: SANS,
                 fontSize: 10,
@@ -1966,8 +2059,8 @@ function Footer() {
                 textDecoration: "none",
               }}
             >
-              {item}
-            </a>
+              {item.label}
+            </Link>
           ))}
         </div>
       </div>
@@ -1986,7 +2079,6 @@ export default function Landing() {
         overflowX: "hidden",
       }}
     >
-      <GrainOverlay />
       <Navbar />
       <main id="main-content">
         <Hero />
@@ -1994,6 +2086,7 @@ export default function Landing() {
           <SectionHeader
             eyebrow="Lo que otros usuarios estan viendo"
             title="El canon esta vivo"
+            to="/feed"
           />
           <InfiniteSlider />
         </section>
@@ -2001,11 +2094,13 @@ export default function Landing() {
           endpoint="/api/movies/top-rated"
           eyebrow="Coleccion"
           title="Aclamados por la critica"
+          to="/films"
         />
         <MovieGridSection
           endpoint="/api/movies/upcoming"
           eyebrow="Coleccion"
           title="Pronto en cine"
+          to="/films"
         />
 
         <HowItWorks />

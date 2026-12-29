@@ -16,6 +16,7 @@ import {
   fetchReviewComments,
   type ReviewComment,
 } from "@/services/socialServices";
+import { createSlug } from "@/utils/stringUtils";
 
 /**
  * CineVault — Feed Page (/feed)
@@ -30,15 +31,15 @@ export default function Feed() {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [commentSubmitting, setCommentSubmitting] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 768);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 900);
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const navbarHeight = isMobile ? 104 : 72;
+  const navbarHeight = isMobile ? 104 : 112;
 
   const {
     feed,
@@ -134,7 +135,17 @@ export default function Feed() {
   const handleShare = useCallback(
     async (item: FeedItem) => {
       await shareItem(item);
-      const link = `${window.location.origin}/film/${"film" in item ? item.film.id : item.id}`;
+      let path = "/feed";
+      if ("film" in item) {
+        const prefix = item.film.mediaType === "tv" ? "/tv" : "/movie";
+        const slug = item.film.title ? `-${createSlug(item.film.title)}` : "";
+        path = `${prefix}/${item.film.id}${slug}`;
+      } else if (item.type === "list") {
+        path = `/lists/${item.id}`;
+      } else if (item.type === "vault") {
+        path = `/${encodeURIComponent(item.user.handle)}/vault`;
+      }
+      const link = `${window.location.origin}${path}`;
       if (navigator.clipboard?.writeText) {
         try {
           await navigator.clipboard.writeText(link);

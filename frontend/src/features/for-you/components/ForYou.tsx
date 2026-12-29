@@ -4,7 +4,6 @@ import { C, SANS } from "../constants";
 import { useForYouStore } from "../store/useForYouStore";
 import { useForYouData } from "../hooks/useForYouData";
 import { Grain } from "./shared/Grain";
-import { Navbar } from "./shared/Navbar";
 import { DailyHero } from "./DailyHero";
 import { EmptyState } from "./EmptyState";
 import { FeedHeader } from "./FeedHeader";
@@ -45,7 +44,6 @@ export function ForYou() {
   return (
     <div style={{ background: C.bg, minHeight: "100vh", color: C.text }}>
       <Grain />
-      <Navbar user={user} />
 
       {/* Hero */}
       {!showOnboarding && tonightMovie ? (

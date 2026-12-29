@@ -1,6 +1,4 @@
 export const COMING_SOON_SECTIONS = new Set([
-  "films",
-  "members",
   "journal",
   "reviews",
   "watchlist",
