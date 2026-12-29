@@ -10,8 +10,6 @@ import type {
   WatchlistEntry,
   ReviewEntry,
   VaultEntry,
-  MentirasRanking,
-  UserListSummary,
   MovieMeta,
   FollowingActivityItem,
   FollowingReviewItem,
